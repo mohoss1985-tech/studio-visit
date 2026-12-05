@@ -13,7 +13,7 @@ const D2R = Math.PI / 180;
 // What the catalog cannot say: which pieces lean on a wall, how high a wall TV hangs, soft = no collision.
 export const TRAITS = {
   pax: { back: true }, platsa: { back: true },
-  bergsbo200: { back: true, slide: 2 }, bergsbo150: { back: true, slide: 2 },   // PAX + BERGSBO sliding doors: 2 leaves, no swing
+  bergsbo200: { back: true, slide: 2 }, bergsbo200s: { back: true, slide: 2 }, bergsbo150: { back: true, slide: 2 },   // PAX + BERGSBO sliding doors: 2 leaves, no swing
   otis: { back: true, slide: 2 },                                                // Home Centre Otis: 2 sliding doors, no swing
   tv: { back: true, low: 0.92, soft: true },   // hangs at 1.2 m: low furniture goes under it
   bed: { top: 0.5 },                            // frame height; the headboard stays out of the TV's way

@@ -59,7 +59,7 @@ export async function loadMaterials(base = 'textures/') {
 
   const M = {
     floorTile: textured(floor, { roughness: 0.35, fallback: 0xcbcac4 }),
-    wall: std({ color: 0xe4e1da, roughness: 0.9 }),
+    wall: std({ color: 0xd6cbb8, roughness: 0.9 }),
     ceiling: std({ color: 0xefefec, roughness: 0.95 }),
     skirting: std({ color: 0xa9a7a1, roughness: 0.6 }),
     walnut: textured(walnutT, { roughness: 0.5, fallback: 0x4a382d }),

@@ -9,12 +9,16 @@ const STYLED = { light: new THREE.Color(0xffc690), hemiSky: new THREE.Color(0xff
 export function addLighting(scene, { downlights = [], windowDir = { x: 1, z: 0 }, ceilingY = 2.4, center = { x: 1.25, z: 2.1 } } = {}) {
   const group = new THREE.Group(); group.name = 'lighting'; scene.add(group);
 
-  const hemi = new THREE.HemisphereLight(REAL.hemiSky.getHex(), REAL.hemiGround.getHex(), 0.42);
+  const hemi = new THREE.HemisphereLight(REAL.hemiSky.getHex(), REAL.hemiGround.getHex(), 0.26);
   group.add(hemi);
-  const sun = new THREE.DirectionalLight(0xdde6f0, 0.4);
+  const sun = new THREE.DirectionalLight(0xfff0dc, 1.1);
   const wl = Math.hypot(windowDir.x, windowDir.z) || 1;
   sun.position.set(center.x + (windowDir.x / wl) * 5, 2.0, center.z + (windowDir.z / wl) * 5);
   sun.target.position.set(center.x, 0.8, center.z);
+  // directional light with soft shadows for contrast (furniture, wardrobes against the walls)
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 0.5, far: 14 });
+  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
   group.add(sun, sun.target);
 
   // ---- downlight visuals
@@ -34,7 +38,7 @@ export function addLighting(scene, { downlights = [], windowDir = { x: 1, z: 0 }
   });
 
   // ---- 2 following spots, smooth crossfade
-  const SPOT_I = 52;
+  const SPOT_I = 16;
   const spots = [0, 1].map(() => {
     const s = new THREE.SpotLight(REAL.light.getHex(), 0, 6, 1.0, 0.9, 2);
     s.visible = false; s.userData.idx = -1; s.userData.k = 0;
@@ -63,9 +67,9 @@ export function addLighting(scene, { downlights = [], windowDir = { x: 1, z: 0 }
     const lerpC = (a, b, out) => out.copy(a).lerp(b, mix);
     lerpC(REAL.hemiSky, STYLED.hemiSky, hemi.color);
     lerpC(REAL.hemiGround, STYLED.hemiGround, hemi.groundColor);
-    hemi.intensity = 0.42 - 0.1 * mix;
-    sun.intensity = 0.4 - 0.2 * mix;
-    sun.color.set(0xdde6f0).lerp(tmp.set(0xffe2c4), mix);
+    hemi.intensity = 0.26 - 0.06 * mix;
+    sun.intensity = 1.1 - 0.4 * mix;
+    sun.color.set(0xfff0dc).lerp(tmp.set(0xffe2c4), mix);
     const lc = lerpC(REAL.light, STYLED.light, new THREE.Color());
     spots.forEach((s) => s.color.copy(lc));
     DL.forEach((d) => {

@@ -27,6 +27,15 @@
   "optional": true
  },
  {
+  "id": "slide200s",
+  "asset": "bergsbo200s",
+  "x": 2.17,
+  "z": 1.035,
+  "rot": 270,
+  "enabled": false,
+  "optional": true
+ },
+ {
   "id": "slide150",
   "asset": "bergsbo150",
   "x": 2.17,

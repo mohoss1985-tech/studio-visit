@@ -44,9 +44,9 @@ const ICON = {
   plant: svg('<g><ellipse cx="12" cy="6.6" rx="2.3" ry="4"/><ellipse cx="12" cy="17.4" rx="2.3" ry="4"/><ellipse cx="6.6" cy="12" rx="4" ry="2.3"/><ellipse cx="17.4" cy="12" rx="4" ry="2.3"/></g><circle cx="12" cy="12" r="1.2"/>'),
   lamp: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.4"/>'),
 };
-const GLYPH = { pax: 'ward', platsa: 'ward', bergsbo200: 'slide', bergsbo150: 'slide', otis: 'slide', mulig: 'rack', bed: 'bed', sofa: 'sofa', tv: 'tv', chest: 'chest', table: 'table', sandsberg: 'dining', rug: 'rug', plant: 'plant', lamp: 'lamp' };
+const GLYPH = { pax: 'ward', platsa: 'ward', bergsbo200: 'slide', bergsbo200s: 'slide', bergsbo150: 'slide', otis: 'slide', mulig: 'rack', bed: 'bed', sofa: 'sofa', tv: 'tv', chest: 'chest', table: 'table', sandsberg: 'dining', rug: 'rug', plant: 'plant', lamp: 'lamp' };
 // library order: the owner's furniture first, then the pieces to try (sliding wardrobes next to C1/C2), then the loose pieces
-const ORDER = ['couch', 'bed', 'C1', 'C2', 'slide200', 'slide150', 'otis', 'mulig', 'tv', 'chest', 'table', 'dining', 'rug', 'plant', 'lamp'];
+const ORDER = ['couch', 'bed', 'C1', 'C2', 'slide200', 'slide200s', 'slide150', 'otis', 'mulig', 'tv', 'chest', 'table', 'dining', 'rug', 'plant', 'lamp'];
 const WHY = { wall: 'wall', kitchen: 'kitchen', bathroom: 'bathroom', outside: 'outside the floor', door: 'door zone' };
 // the plan shows -z up and +x right, so a turn that looks clockwise on screen takes 90 degrees off rot
 const CW = -1;
@@ -161,10 +161,12 @@ export function createFurnish(opts) {
   const wrects = (it, x = it.x, z = it.z, rot = it.rot) => P.worldRects(def(it).rects, x, z, rot);
   function sizeText(it) {
     const c = cat(it), s = c.size; if (!s) return '';
-    if (it.asset === 'lamp') return '32 × 32 cm';
-    if (it.asset === 'sandsberg') return '67 × 67 cm table';   // the set's footprint (with the chairs) shows as the plan gaps
-    if (s.d < 0.1) return Math.round(s.w * 100) + ' cm wide';
-    return Math.round(s.w * 100) + ' × ' + Math.round(s.d * 100) + ' cm';
+    // always width × height × depth, in cm (the real product's three measures)
+    const cm = v => Math.round(v * 100);
+    if (it.asset === 'lamp') return '32 × 170 × 32 cm';
+    if (it.asset === 'sandsberg') return '67 × 75 × 67 cm table';   // the set's footprint (with the chairs) shows as the plan gaps
+    if (it.asset === 'tv') return '96 × 56 × 5 cm';                 // wall-hung 43 inch: catalog h is its top edge, not its height
+    return cm(s.w) + ' × ' + cm(s.h) + ' × ' + cm(s.d) + ' cm';
   }
   const rotsFor = it => [P.clean(it.rot), ...[0, 90, 180, 270].filter(r => r !== P.clean(it.rot))];
 
