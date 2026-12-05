@@ -1,0 +1,106 @@
+{
+ "_yaw": "0 looks -z, positive turns left (main.js adds PI for controls)",
+ "stops": [
+  {
+   "id": "door",
+   "x": 2.85,
+   "z": 4.7,
+   "yaw": 0,
+   "pitch": -0.03,
+   "dwell": 3,
+   "caption": {
+    "en": "You come in through a short corridor, 70 cm wide."
+   }
+  },
+  {
+   "id": "entrance",
+   "x": 2.85,
+   "z": 3.95,
+   "yaw": 0.75,
+   "pitch": -0.08,
+   "dwell": 4,
+   "caption": {
+    "en": "The main room opens on your left, the kitchen on your right."
+   }
+  },
+  {
+   "id": "couch",
+   "x": 1.6,
+   "z": 2.45,
+   "yaw": -3.1416,
+   "pitch": -0.22,
+   "dwell": 5,
+   "caption": {
+    "en": "Your L couch: 230 x 151, chaise along the left wall."
+   }
+  },
+  {
+   "id": "bed",
+   "x": 1.7,
+   "z": 2.55,
+   "yaw": 0,
+   "pitch": -0.12,
+   "dwell": 4,
+   "caption": {
+    "en": "The bed against the window wall, AC high on the right."
+   }
+  },
+  {
+   "id": "wardrobes",
+   "x": 0.85,
+   "z": 2.45,
+   "yaw": 0.45,
+   "pitch": 0,
+   "dwell": 5,
+   "action": "open:C1",
+   "caption": {
+    "en": "Wardrobes C1 and C2: watch how far the doors open."
+   }
+  },
+  {
+   "id": "tv",
+   "x": 1.7,
+   "z": 2.6,
+   "yaw": 1.5708,
+   "pitch": -0.05,
+   "dwell": 4,
+   "caption": {
+    "en": "The TV on the left wall, above the chaise."
+   }
+  },
+  {
+   "id": "kitchen",
+   "x": 3.5,
+   "z": 3.2,
+   "yaw": -1.5708,
+   "pitch": -0.12,
+   "dwell": 5,
+   "caption": {
+    "en": "The kitchen on your right: fridge, sink, prep space, washer."
+   }
+  },
+  {
+   "id": "bathdoor",
+   "x": 3.87,
+   "z": 2.95,
+   "yaw": 0,
+   "pitch": -0.05,
+   "dwell": 3,
+   "action": "open:bathDoor",
+   "caption": {
+    "en": "The bathroom door, next to the fridge."
+   }
+  },
+  {
+   "id": "bathroom",
+   "x": 3.87,
+   "z": 2.4,
+   "yaw": 0,
+   "pitch": -0.08,
+   "dwell": 5,
+   "caption": {
+    "en": "Walk-in shower at the back, WC on the side."
+   }
+  }
+ ]
+}

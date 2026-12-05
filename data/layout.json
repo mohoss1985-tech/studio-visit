@@ -1,0 +1,94 @@
+[
+ {
+  "id": "C2",
+  "asset": "pax",
+  "x": 0.29,
+  "z": 0.5,
+  "rot": 90,
+  "enabled": true,
+  "optional": true
+ },
+ {
+  "id": "C1",
+  "asset": "platsa",
+  "x": 0.21,
+  "z": 1.6,
+  "rot": 90,
+  "enabled": true,
+  "optional": true
+ },
+ {
+  "id": "bed",
+  "asset": "bed",
+  "x": 1.62,
+  "z": 1.045,
+  "rot": 0,
+  "enabled": true,
+  "optional": true
+ },
+ {
+  "id": "couch",
+  "asset": "sofa",
+  "x": 1.15,
+  "z": 3.445,
+  "rot": 180,
+  "enabled": true,
+  "optional": true
+ },
+ {
+  "id": "tv",
+  "asset": "tv",
+  "x": 0.02,
+  "z": 2.85,
+  "rot": 90,
+  "enabled": true,
+  "optional": true
+ },
+ {
+  "id": "chest",
+  "asset": "chest",
+  "x": 0.66,
+  "z": 0.25,
+  "rot": 0,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "table",
+  "asset": "table",
+  "x": 2.45,
+  "z": 3.0,
+  "rot": 0,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "rug",
+  "asset": "rug",
+  "x": 1.5,
+  "z": 2.75,
+  "rot": 90,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "plant",
+  "asset": "plant",
+  "x": 3.45,
+  "z": 4.0,
+  "rot": 0,
+  "enabled": true,
+  "optional": true,
+  "styled": true
+ },
+ {
+  "id": "lamp",
+  "asset": "lamp",
+  "x": 2.35,
+  "z": 3.95,
+  "rot": 0,
+  "enabled": true,
+  "optional": true,
+  "styled": true
+ }
+]

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Studio visit</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#12100E">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Walk through the new studio before you move in.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Studio visit">
+<meta property="og:description" content="Walk through the new studio before you move in, from your phone.">
+<meta property="og:image" content="https://mohoss1985-tech.github.io/studio-visit/og.jpg">
+<meta property="og:url" content="https://mohoss1985-tech.github.io/studio-visit/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+} }
+</script>
+<style>
+  html,body{margin:0;height:100%;background:#12100E;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%}
+  body{height:100dvh;font-family:"IBM Plex Sans Arabic","Inter",system-ui,sans-serif;color:#F6F2EA;-webkit-text-size-adjust:100%;
+       -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  /* the 3D view ends where the bottom dock starts: no buttons or text are ever drawn over the room */
+  :root{--dock-h:calc(122px + env(safe-area-inset-bottom,0px))}
+  html[data-mode=furnish]{--dock-h:0px}
+  #c{position:fixed;top:0;left:0;width:100%;height:calc(100dvh - var(--dock-h));display:block;touch-action:none;outline:none;background:#12100E}
+  #vig{position:fixed;top:0;left:0;right:0;bottom:var(--dock-h);pointer-events:none;z-index:1;background:radial-gradient(ellipse 85% 80% at 50% 48%,rgba(0,0,0,0) 58%,rgba(14,10,7,.32) 100%)}
+  #boot{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 60%,#2a211a,#12100E 70%);
+        color:#BDB5A8;font-size:15px;letter-spacing:.04em;transition:opacity .6s;z-index:5;pointer-events:none}
+  #boot.gone{opacity:0}
+  #nogl{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);background:#12100E}
+  #nogl[hidden]{display:none}
+  #nogl .card{max-width:420px;padding:28px 24px;border-radius:20px;background:rgba(246,242,234,.06);border:1px solid rgba(246,242,234,.14);text-align:start}
+  #nogl h2{margin:0 0 8px;font-size:22px;color:#C8925A}
+  #nogl p{margin:8px 0;font-size:16px;line-height:1.6;color:#F6F2EA}
+  #nogl p.s{color:#BDB5A8;font-size:15px}
+  #nogl .ar{direction:rtl;text-align:right;margin-top:18px;padding-top:18px;border-top:1px solid rgba(246,242,234,.12)}
+  #nogl button{margin-top:14px;min-height:44px;padding:0 22px;border:0;border-radius:14px;background:#C8925A;color:#1b130b;font:600 16px inherit;font-family:inherit}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D studio"></canvas>
+<div id="vig" aria-hidden="true"></div>
+<div id="boot"><span id="boot-t">Studio visit</span></div>
+<div id="ui" dir="ltr"></div>
+
+<!-- NO-WebGL fallback: shown by the inline check below or by overlay.showFallback() -->
+<div id="nogl" hidden>
+  <div class="card">
+    <h2>Graphics acceleration is off</h2>
+    <p>This visit needs 3D graphics. Turn on hardware acceleration in your browser settings, or open the link in Chrome or Safari instead of the WhatsApp viewer.</p>
+    <p class="s">Chrome: Settings, System, "Use graphics acceleration when available". Safari: update iOS, then open the link in Safari.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </div>
+</div>
+
+<script>
+  // Classic script: detect WebGL early. Sets window.__noWebGL for main.js (use it to load the 2D fallback).
+  (function () {
+    var ok = false;
+    try { var c = document.createElement('canvas'); ok = !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) {}
+    window.__noWebGL = !ok;
+    if (!ok) { document.getElementById('nogl').hidden = false; document.getElementById('boot').style.display = 'none'; }
+    // Block iOS pinch/double-tap zoom and rubber-banding
+    ['gesturestart', 'gesturechange'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }); });
+    document.addEventListener('touchmove', function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    setTimeout(function(){window.hideBoot&&window.hideBoot();},9000);
+    window.hideBoot = function () { var b = document.getElementById('boot'); if (b) { b.classList.add('gone'); setTimeout(function () { b.remove(); }, 700); } };
+  })();
+</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
