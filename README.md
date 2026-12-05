@@ -8,6 +8,33 @@
 
 Walk into the studio before moving in. You see it at eye height, at its real size (main room 2.5 × 4.2 m), with the real furniture placed where it will go: the L couch, the bed, wardrobes C1 and C2, the TV, the kitchen and the bathroom.
 
+## Why I built this
+
+**A real need, not a demo.** I needed to see how a small studio would actually look with my own furniture in it, and whether everything would fit. All I had was a 21-second video shot on a phone and a few measurements. Nobody can picture a flat from that, so I rebuilt the experience of walking through it.
+
+**What I had to work with:**
+
+- **A 21-second phone video** of the studio, plus short clips and photos of my own bed and couch
+- **The room:** 2.5 × 4.2 m, ceiling about 2.4 m, a 70 cm entrance corridor
+- **The walls and openings:** the wall beside the bed is 1.97 m long and 30 cm thick, and the window is about 60 cm wide
+- **The bathroom:** about 1.5 × 2 m, with a walk-in shower at the back
+- **The kitchen:** 60 cm deep, with a 60 cm fridge, a sink and a washing machine
+- **My furniture:**
+  - queen bed, 160 × 200
+  - wardrobe C2, 100 × 61
+  - wardrobe C1, 120 × 42 and lower than C2
+  - IKEA FRIHETEN L couch, 230 × 151
+  - TV, about 95 cm wide
+
+**How I approached it, as a product owner.** I think like a product manager in my AI projects: discovery starts from the real-life inputs, not from the tool.
+
+1. **Discovery:** I gathered what I actually had (video, measurements, photos of my furniture) and listed what was missing (door widths, ceiling height, where the kitchen sits).
+2. **Definition of done:** a link anyone can open from WhatsApp, at real size, with a guided tour and furniture you can move.
+3. **Build with AI:** Claude Code and a team of AI agents analysed the video frame by frame, reconciled it with my measurements and modelled each piece from its real size.
+4. **Test with real use:** I played it on my phone, recorded the screen, and fed back what felt wrong until it felt right. Examples: buttons covering the room, the couch missing, the TV overlapping a wardrobe.
+
+**The result:** anyone I share the link with can walk through the studio from WhatsApp, see the L couch on the left as you come in, and try other layouts in Furnish.
+
 ## How to use it
 
 | What you want | On a phone | On a laptop |
