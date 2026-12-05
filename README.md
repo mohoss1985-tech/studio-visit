@@ -20,7 +20,7 @@ Walk into the studio before moving in. You see it at eye height, at its real siz
 - **The bathroom:** about 1.5 × 2 m, with a walk-in shower at the back
 - **The kitchen:** 60 cm deep, with a 60 cm fridge, a sink and a washing machine
 - **The author's furniture:**
-  - queen bed, 160 × 200
+  - bed, 185 cm wide
   - wardrobe C2, 100 × 61
   - wardrobe C1, 120 × 42 and lower than C2
   - IKEA FRIHETEN L couch, 230 × 151
@@ -70,7 +70,7 @@ With the 1.85 m bed, no layout fits every piece with fully free wardrobe doors. 
 
 ## As is / Styled
 
-**As is** shows the flat as it is today. **Styled** adds warm light, a plant and a floor lamp, to picture it lived in.
+**As is** shows the flat in today's daylight. **Styled** switches to warm evening light. The plant and floor lamp are in **Furnish → Pieces**.
 
 ## Good to know
 

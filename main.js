@@ -87,13 +87,13 @@ async function boot() {
   const interactor = createInteractor({ camera, dom: renderer.domElement, scene });
   // a tap opens or closes that one door; a door that stops below 80° says what is in its way (dock info row)
   const BLOCKERS = { wall: { en: 'Wall' }, kitchen: { en: 'Kitchen units' } };
-  const nameOf = id => { const it = layout.find(o => o.id === id), L = it ? LABELS[it.asset] : BLOCKERS[id]; return L ? L[overlay.lang] || L.en : String(id); };
+  const nameOf = id => { const it = layout.find(o => o.id === id), L = it ? LABELS[it.asset] : BLOCKERS[id]; return L ? L.en : String(id); };
   const register = (list, openers, piece) => (list || []).forEach(i => {
     const op = typeof i.opener === 'string' ? openers && openers[i.opener] : i.opener;
     if (i.object) interactor.add(i.object, { label: i.label, onTap: () => {
       if (!op || !op.toggle) return;
       op.toggle();
-      const msg = op.isOpen && blockedLine(op, piece ? nameOf(piece) : i.label, nameOf(op.blockedBy), overlay.lang);
+      const msg = op.isOpen && blockedLine(op, piece ? nameOf(piece) : i.label, nameOf(op.blockedBy));
       if (msg) overlay.toast(msg, 3600);
     } });
   });
@@ -117,7 +117,7 @@ async function boot() {
     onExplore: () => {}, onPlay: () => { topv.off(true); tour.toggle(); },   // any guide button first leaves the top view
     onPrev: () => { topv.off(true); tour.prev(); }, onNext: () => { topv.off(true); tour.next(); }, onStep: i => { topv.off(true); tour.goTo(i); },
     onStyled: on => { styled = !!on; light.setMode(styled ? 'styled' : 'real'); R.renderer.shadowMap.needsUpdate = true; },
-    onFurnish: () => { topv.off(true); tour.pause(true); furnish.enter(); }, onTop: () => topv.toggle(), onLang: () => {},
+    onFurnish: () => { topv.off(true); tour.pause(true); furnish.enter(); }, onTop: () => topv.toggle(),
   });
   const stops = rawStops.map(s => ({ ...s, yaw: s.yaw + Math.PI, then: s.then ? { ...s.then, yaw: s.then.yaw + Math.PI } : undefined }));
   const openerByName = n => {

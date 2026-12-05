@@ -1,12 +1,12 @@
 // UI v3: one solid dock under the 3D view (steps bar + info line + mini-map + buttons). Nothing is drawn over the room.
 // One mode after the intro: "visit". The guide (ui/tour.js) feeds the steps bar and the info line through setGuide().
-import { t, getLang, setLang, toggleLang, onLang, isRTL } from './i18n.js';
+import { t } from './i18n.js';
 
 export const CSS = `
 :root{--glass:rgba(18,16,14,.55);--glass-line:rgba(246,242,234,.14);--tx:#F6F2EA;--tx2:#BDB5A8;--gold:#C8925A;--red:#E5584B;--ok:#8FBF8A;
 --line:rgba(246,242,234,.16);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
 #ui,#ui *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-#ui{position:fixed;inset:0;z-index:10;pointer-events:none;color:var(--tx);font:500 16px/1.45 "IBM Plex Sans Arabic","Inter",system-ui,sans-serif;
+#ui{position:fixed;inset:0;z-index:10;pointer-events:none;color:var(--tx);font:500 16px/1.45 "Inter",system-ui,sans-serif;
  -webkit-user-select:none;user-select:none;overflow:hidden}
 :where(#ui) button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;pointer-events:auto;touch-action:manipulation}
 .glass{background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);
@@ -20,7 +20,6 @@ export const CSS = `
 .steps button{flex:1;min-width:0;height:28px;position:relative}
 .steps i{position:absolute;left:3px;right:3px;top:11px;height:5px;border-radius:3px;overflow:hidden;background:var(--line);transition:background .25s,transform .25s}
 .steps b{position:absolute;inset:0;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
-#ui[dir=rtl] .steps b{transform-origin:100% 50%}
 .steps .cur i{background:rgba(246,242,234,.4);transform:scaleY(1.4)}
 .steps .cur b{transition:none}
 .steps button:active i{background:rgba(246,242,234,.55)}
@@ -30,13 +29,11 @@ export const CSS = `
 .map canvas{display:block;width:100%;height:100%}
 .txt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;transition:opacity .15s ease}
 .count{font-size:13px;line-height:1.15;color:var(--gold);font-weight:600;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#ui[dir=rtl] .count{letter-spacing:0}
 .cap{font-size:16px;line-height:1.25;color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cap.soft{color:var(--tx2);font-size:14.5px}
 .nb{flex:none;width:40px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(246,242,234,.08);transition:opacity .2s}
 .nb:active{background:rgba(246,242,234,.2)}.nb svg{width:22px;height:22px}
 .nb[disabled]{opacity:.28;cursor:default}
-#ui[dir=rtl] .nb svg{transform:scaleX(-1)}
 .bar{flex:none;height:46px;display:flex;gap:6px}
 .bar button{flex:1;min-width:0;padding:0 8px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px;font-weight:600;color:var(--tx2);
  background:rgba(246,242,234,.06);transition:background .2s,color .2s;white-space:nowrap}
@@ -44,14 +41,12 @@ export const CSS = `
 .bar button i{display:grid;place-items:center}.bar button svg{width:21px;height:21px}
 .bar button.on{background:rgba(200,146,90,.2);color:var(--gold)}
 .bar button:active{background:rgba(246,242,234,.16)}
-.bar .lang{flex:.62;font-weight:700}
 /* gold = the one thing to press next: start in the intro, play when the guide is not running */
 .bar .b-start{flex:1.15}
 .bar .b-play{flex:1.3}
 .bar .b-start,.bar .b-play.go{color:#1b130b;background:linear-gradient(145deg,#D9A56C,#B67A42)}
 .bar .b-start:active,.bar .b-play.go:active{background:linear-gradient(145deg,#C99862,#A66E3A)}
 .bar .b-start svg,.bar .b-play svg{width:18px;height:18px}
-#ui[dir=rtl] .b-start svg,#ui[dir=rtl] .b-play.go svg{transform:scaleX(-1)}
 @media (max-width:360px){.bar button{font-size:14px;gap:5px;padding:0 6px}.bar button svg{width:19px;height:19px}}
 /* name tag of what you look at + a small aim dot at the centre of the 3D view */
 .tip{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;align-items:baseline;gap:7px;max-width:min(320px,86vw);padding:6px 12px;border-radius:999px;
@@ -97,9 +92,9 @@ export const ICONS = I;
 const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 
 /**
- * handlers: {onStart(i), onExplore, onPlay, onPrev, onNext, onStep(i), onStyled(bool), onFurnish, onTop, onLang(lang)}
+ * handlers: {onStart(i), onExplore, onPlay, onPrev, onNext, onStep(i), onStyled(bool), onFurnish, onTop}
  *   onStart(i): the intro's start button (i = 0) or a step tapped in the intro (i = that stop).
- * Returns {setGuide, setMode, toast, setStyled, setPlan, setPose, setTip, showFallback, mode, lang, root}
+ * Returns {setGuide, setMode, toast, setStyled, setPlan, setPose, setTip, showFallback, mode, root}
  */
 export function createOverlay(h = {}) {
   ensureStyles();
@@ -200,8 +195,6 @@ export function createOverlay(h = {}) {
   }
 
   function refresh() {
-    root.dir = isRTL() ? 'rtl' : 'ltr';
-    root.lang = getLang();
     root.querySelectorAll('[data-k]').forEach(el => { if (el.dataset.k) el.textContent = t(el.dataset.k); });
     q.prev.setAttribute('aria-label', t('tour.prev')); q.next.setAttribute('aria-label', t('tour.next'));
     q.styledLbl.textContent = t(styled ? 'bar.styled' : 'bar.asis');
@@ -226,9 +219,7 @@ export function createOverlay(h = {}) {
     else if (a === 'styled') { api.setStyled(!styled); h.onStyled && h.onStyled(styled); api.toast(t(styled ? 'toast.styledOn' : 'toast.styledOff')); }
     else if (a === 'furnish') h.onFurnish && h.onFurnish();
     else if (a === 'top') h.onTop && h.onTop();
-    else if (a === 'lang') toggleLang();
   });
-  onLang(l => { refresh(); h.onLang && h.onLang(l); });
 
   // ---- minimap
   let plan = { w: 2.5, d: 4.2, rects: [], doors: [] }, pose = { x: 1.25, z: 3.9, yaw: 0 };
@@ -256,9 +247,7 @@ export function createOverlay(h = {}) {
 
   const api = {
     root,
-    get lang() { return getLang(); },
     get mode() { return mode; },
-    setLang,
     /**
      * Guide state from ui/tour.js: {index (-1 = not started), n, playing, gliding, done, titles[], captions[], progress 0..1, away}.
      * Cheap to call every frame: the DOM changes only when the state does; the dwell fill updates alone.

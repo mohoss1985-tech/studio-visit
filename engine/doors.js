@@ -139,10 +139,9 @@ export function updateDoorLimits(pieces, obstacles) {
  * Dock line for a door that was just opened but stops below 80°, else ''.
  * piece: 'Wardrobe C2' / 'Front door'; blocker: 'Bed', 'Wall', 'Wardrobe C1'...
  */
-export function blockedLine(op, piece, blocker, lang = 'en') {
+export function blockedLine(op, piece, blocker) {
   if (!op || !op.door || !op.blockedBy || op.limitDeg >= 80) return '';
   const d = Math.round(op.limitDeg);
-  if (lang === 'ar') return d < 1 ? `${piece}: الباب لا يُفتح. ${blocker} يعترضه.` : `${piece}: الباب يُفتح ${d}° فقط. ${blocker} يعترضه.`;
   const who = /^[A-Z][a-z]+ [A-Z0-9]+$/.test(blocker) ? blocker : 'The ' + blocker.charAt(0).toLowerCase() + blocker.slice(1);
   const head = /door$/i.test(piece) ? piece : piece + ': the door';
   return (d < 1 ? `${head} cannot open.` : `${head} opens only ${d}°.`) + ` ${who} is in the way.`;
