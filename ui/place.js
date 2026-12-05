@@ -119,6 +119,98 @@ export function backSnap(area, b, x, z, rot) {
   return { x: x + bx * best, z: z + bz * best };
 }
 
+// ---------- turning: wall pieces face the room, Rotate never gives up while some orientation fits
+const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+/** world direction [x, z] of the back (local -z) of a piece turned `rot` degrees */
+export const backDir = rot => { const th = rot * D2R; return [-Math.round(Math.sin(th)) || 0, -Math.round(Math.cos(th)) || 0]; };
+/** the rotation whose back faces world direction (dx, dz): -x 90, +x 270, -z 0, +z 180 */
+export const rotForBack = (dx, dz) => (dx < 0 ? 90 : dx > 0 ? 270 : dz < 0 ? 0 : 180);
+
+/** nearest wall on side (dx,dz) of world box b (centre cx,cz) whose face is at most `reach` away: {face, gap} or null.
+ *  gap < 0: the box is pushed into that wall (its centre may be inside the wall, never past it). */
+function wallOnSide(area, b, cx, cz, dx, dz, reach) {
+  let best = null;
+  for (const w of area.solids) {
+    if (w.id !== 'wall') continue;
+    // a: the box along (dx,dz); o: the box across it; v: the wall across it
+    const [a1, a2, w1, w2, c, o1, o2, v1, v2] = dx ? [b.x1, b.x2, w.x1, w.x2, cx, b.z1, b.z2, w.z1, w.z2] : [b.z1, b.z2, w.z1, w.z2, cz, b.x1, b.x2, w.x1, w.x2];
+    const s = dx || dz, across = Math.min(o2, v2) - Math.max(o1, v1);
+    if (across <= 0.05) continue;                                   // same overlap rule as backSnap
+    if (s < 0 ? w1 >= c : w2 <= c) continue;                         // the wall is on that side of the centre (or the centre is inside it)
+    const face = s < 0 ? w2 : w1, gap = s < 0 ? a1 - face : face - a2;
+    if (gap < 0 && -gap >= across) continue;                        // in deeper than the overlap is long: a wall across that side, not behind it
+    if (gap <= reach && (!best || gap < best.gap)) best = { face, gap };
+  }
+  return best;
+}
+
+/**
+ * A wardrobe or the TV (def.back) dragged within `reach` of a wall turns its back to that wall, so its front and doors face
+ * the room. Its back already at a wall: it keeps its rotation (no flip-flop in corners), and a finger that pushes it on
+ * into that wall leaves it flush. Away from walls, and for every other piece: unchanged.
+ * Returns {x, z, rot, turned}; when turned, (x,z) puts the back flush to that wall. check() still decides if it fits.
+ */
+export function faceRoom(area, def, x, z, rot, reach = BACK_SNAP) {
+  rot = clean(rot);
+  if (!def.back) return { x, z, rot, turned: false };
+  const b = bbox(worldRects(def.rects, x, z, rot)), [bx, bz] = backDir(rot);
+  const own = wallOnSide(area, b, x, z, bx, bz, reach);
+  if (own) return own.gap < 0 ? { x: r3(x + bx * own.gap), z: r3(z + bz * own.gap), rot, turned: false } : { x, z, rot, turned: false };
+  if (!area.floors.some(f => x > f.x1 && x < f.x2 && z > f.z1 && z < f.z2)) return { x, z, rot, turned: false };   // the finger is off the floor: never turn to a wall beyond it
+  let best = null;
+  for (const [dx, dz] of DIRS) {
+    if (dx === bx && dz === bz) continue;
+    const w = wallOnSide(area, b, x, z, dx, dz, reach);
+    if (w && (!best || w.gap < best.gap)) best = { ...w, dx, dz };
+  }
+  if (!best) return { x, z, rot, turned: false };
+  const r = rotForBack(best.dx, best.dz), nb = bbox(worldRects(def.rects, 0, 0, r));
+  return {
+    x: r3(best.dx ? best.face - (best.dx < 0 ? nb.x1 : nb.x2) : x),
+    z: r3(best.dz ? best.face - (best.dz < 0 ? nb.z1 : nb.z2) : z),
+    rot: r, turned: true,
+  };
+}
+
+/** where a dragged piece goes for the finger at (x,z): faceRoom, then snapPos, then check. fx,fz = the turned, unsnapped centre */
+export function dragPose(area, def, x, z, rot, others = []) {
+  const f = faceRoom(area, def, x, z, rot), p = snapPos(area, def, f.x, f.z, f.rot, others);
+  return { x: p.x, z: p.z, rot: f.rot, turned: f.turned, fx: f.x, fz: f.z, res: check(area, def, p.x, p.z, f.rot, others) };
+}
+
+/** a valid spot (x,z,rot): a wall piece standing at a wall turns its back to it when the turned piece fits there too. Returns {x, z, rot}. */
+export function faceIfFits(area, def, x, z, rot, others = []) {
+  const f = faceRoom(area, def, x, z, rot);
+  if (f.turned) { const p = snapPos(area, def, f.x, f.z, f.rot, others); if (check(area, def, p.x, p.z, f.rot, others).ok) return { x: p.x, z: p.z, rot: f.rot }; }
+  return { x, z, rot: clean(rot) };
+}
+/** a drop that cannot stay where it is: nearest valid spot within maxR in rotation `rot`, then faceIfFits. null when nothing fits. */
+export function settle(area, def, x, z, rot, others = [], maxR = 0.6) {
+  const nv = nearestValid(area, def, x, z, [clean(rot)], others, maxR);
+  return nv && faceIfFits(area, def, nv.x, nv.z, nv.rot, others);
+}
+
+/**
+ * Rotate: the next orientation in direction dir (+1 adds 90 degrees, -1 takes 90 off) that fits. Tries 90, 180, then 270 degrees,
+ * each in place (snapped) and then at the nearest valid spot within maxR. A wall piece whose quarter turn has no room
+ * therefore flips 180 degrees in place. Returns {x, z, rot, k (quarter turns taken, 1 to 3), moved} or null when nothing fits.
+ */
+export function turn(area, def, x, z, rot, dir = 1, others = [], maxR = 0.8) {
+  const s = dir < 0 ? -1 : 1;
+  // every turn that fits where the piece stands comes first; only then move it (a wardrobe never jumps off its wall when a flip fits)
+  for (let k = 1; k <= 3; k++) {
+    const r = clean(rot + 90 * k * s);
+    const p = snapPos(area, def, x, z, r, others);
+    if (check(area, def, p.x, p.z, r, others).ok) return { x: p.x, z: p.z, rot: r, k, moved: false };
+  }
+  for (let k = 1; k <= 3; k++) {
+    const r = clean(rot + 90 * k * s);
+    const nv = nearestValid(area, def, x, z, [r], others, maxR);
+    if (nv) return { x: nv.x, z: nv.z, rot: r, k, moved: Math.hypot(nv.x - x, nv.z - z) > GRID + 0.01 };   // more than a grid step
+  }
+  return null;
+}
+
 /** closest valid spot to (x,z) within maxR, trying each rotation in `rots`. null when there is none. */
 export function nearestValid(area, def, x, z, rots, others = [], maxR = 0.6) {
   const n = Math.ceil(maxR / GRID), cx = Math.round(x / GRID) * GRID, cz = Math.round(z / GRID) * GRID, cand = [];

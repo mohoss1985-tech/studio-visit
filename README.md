@@ -57,13 +57,14 @@ The small plan in the bottom bar shows where you are and which way you face.
 
 Press **Furnish** to see the room from above and rearrange it like a planner.
 
-- **Move:** tap a piece, then drag it. Wardrobes and the TV snap their back to the nearest wall.
+- **Move:** tap a piece, then drag it. Put a wardrobe or the TV against any wall and it turns by itself: back to the wall, doors facing the room.
+- **Rotate:** tap the round arrow on the selected piece, the **Rotate** button, or twist with two fingers. A turn that does not fit is skipped, so a wardrobe can flip in place.
 - **Only real places:** a piece turns red where it cannot go, for example inside a wall, on the kitchen or in front of a door. When you let go, it snaps to the nearest spot that fits.
 - **Door swings:** the wardrobe doors are drawn as arcs, green where they can open and red where something is in the way, with a "% doors free" figure.
 - **Gaps in cm:** while you move a piece, you see its distance to the nearest wall or piece.
 - **Pieces:** all 10 pieces are listed: couch, bed, wardrobes C1 and C2, TV, bedside chest, side table, rug, plant and floor lamp. Tap one to add it, or tap it again to remove it.
 - **Layouts:** three ready-made layouts: Original, Doors open and Wardrobe wall, each with its "doors free" score.
-- **Rotate, Undo and Redo,** then **Share** to send your layout as a link.
+- **Undo and Redo,** then **Share** to send your layout as a link.
 - **Walk this layout:** you go back to the entrance and walk through what you arranged.
 
 With the 1.85 m bed, no layout fits every piece with fully free wardrobe doors. Furnish shows the trade-offs.

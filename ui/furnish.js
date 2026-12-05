@@ -64,6 +64,11 @@ const GLYPH = { pax: 'ward', platsa: 'ward', bed: 'bed', sofa: 'sofa', tv: 'tv',
 // library order: the owner's furniture first, then the loose pieces
 const ORDER = ['couch', 'bed', 'C1', 'C2', 'tv', 'chest', 'table', 'rug', 'plant', 'lamp'];
 const WHY = { wall: 'wall', kitchen: 'kitchen', bathroom: 'bathroom', outside: 'outside the floor', door: 'door zone' };
+// the plan shows -z up and +x right, so a turn that looks clockwise on screen takes 90 degrees off rot
+const CW = -1;
+const ROT_PATHS = ['M20 12a8 8 0 1 1-2.6-5.9', 'M20 4v5h-5'];   // ICON.rot, drawn on the plan as the rotate handle
+const HANDLE_R = 16, HANDLE_HIT = 24;   // drawn 32 px, tap area 48 px
+let hinted = false;                      // the "how to turn it" tip shows once per page load
 
 function injectCSS() {
   if (document.getElementById('fz-css')) return;
@@ -129,7 +134,7 @@ export function createFurnish(opts) {
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.3, 6);
   let active = false, sel = null, drag = null, W = 1, H = 1, S = 100, cx = 0, cz = 0, raf = 0, anim = null, tab = 'pieces';
   let msg = null, msgT = 0, lastMsg = '', hist = [], hi = 0, cache = { sig: '', sw: null, val: null }, presets = null;
-  const ptrs = new Map(); let twist = null;
+  const ptrs = new Map(); let twist = null, hand = null, wheelT = 0, blank = false;   // hand: a finger down on the rotate handle
 
   // ---------- DOM
   const ui = document.getElementById('ui');
@@ -273,6 +278,20 @@ export function createFurnish(opts) {
       g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, tx, tz + 1);
     }
   }
+  let rotPaths = null;
+  function drawHandle() {
+    const h = handlePos(); if (!h) return;
+    if (!rotPaths && typeof Path2D === 'function') rotPaths = ROT_PATHS.map(d => new Path2D(d));
+    g.save();
+    g.beginPath(); g.arc(h.x, h.y, HANDLE_R, 0, 2 * Math.PI);
+    g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 6; g.fillStyle = hand ? 'rgba(200,146,90,.55)' : 'rgba(18,16,14,.94)'; g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = '#C8925A'; g.lineWidth = 2; g.stroke();
+    if (rotPaths) {
+      const k = 0.8; g.translate(h.x - 12 * k, h.y - 12 * k); g.scale(k, k);
+      g.strokeStyle = '#EAD3B5'; g.lineWidth = 2.2; g.lineCap = 'round'; g.lineJoin = 'round'; rotPaths.forEach(q => g.stroke(q));
+    }
+    g.restore();
+  }
   function draw() {
     if (!active) return;
     g.clearRect(0, 0, W, H); g.fillStyle = '#17140F'; g.fillRect(0, 0, W, H);
@@ -313,8 +332,9 @@ export function createFurnish(opts) {
     items.filter(it => !def(it).flat).forEach(piece);
     if (sel && sel.enabled && !anim) drawGaps(sel);
     if (drag && drag.res && !drag.res.ok) { // red ghost under the finger: it cannot go there
-      wrects(drag.it, drag.cur.x, drag.cur.z).forEach(r => rectPath(r, 'rgba(229,88,75,.35)', '#FF5A4A', 2.4, 4));
+      wrects(drag.it, drag.cur.x, drag.cur.z, drag.cur.rot).forEach(r => rectPath(r, 'rgba(229,88,75,.35)', '#FF5A4A', 2.4, 4));
     }
+    drawHandle();
     // dock text (only when it changes)
     const s = statusLine(), k = s.cls + '|' + s.text;
     if (k !== lastMsg) { lastMsg = k; msgEl.className = 'fz-msg ' + s.cls; msgEl.textContent = s.text; }
@@ -365,22 +385,26 @@ export function createFurnish(opts) {
     try { history.replaceState(null, '', location.pathname + location.search + layoutHash(layout)); } catch (e) { try { location.hash = layoutHash(layout).slice(1); } catch (e2) {} }
   }
   function addPiece(it) {
-    const nv = P.nearestValid(area, def(it), it.x, it.z, rotsFor(it), othersOf(it), 5);
+    const others = othersOf(it), nv = P.nearestValid(area, def(it), it.x, it.z, rotsFor(it), others, 5);
     if (!nv) { say(`No space for the ${label(it).toLowerCase()}: remove something first`, 'bad', 3600); return; }
-    Object.assign(it, { x: nv.x, z: nv.z, rot: nv.rot, enabled: true }); sel = it;
+    const f = P.faceIfFits(area, def(it), nv.x, nv.z, nv.rot, others);   // a wardrobe that lands at a wall turns its doors to the room
+    Object.assign(it, { x: f.x, z: f.z, rot: f.rot, enabled: true }); sel = it;
     commit(); say(`${label(it)} added`, 'ok');
   }
   function removePiece(it) {
     it.enabled = false; if (sel === it) sel = null;
     commit(); say(`${label(it)} removed. Undo brings it back.`);
   }
-  function rotateSelected(dir = 1) {
+  /** dir +1 adds 90 degrees to rot (counter-clockwise on the plan), -1 (CW) takes 90 off. Skips orientations with no room. */
+  function rotateSelected(dir = CW) {
     if (!sel || anim) return;
-    const rot = P.clean(sel.rot + 90 * dir), others = othersOf(sel), d = def(sel);
-    let p = P.snapPos(area, d, sel.x, sel.z, rot, others);
-    if (!P.check(area, d, p.x, p.z, rot, others).ok) p = P.nearestValid(area, d, sel.x, sel.z, [rot], others, 0.6);
-    if (!p) { say('No room to turn it here', 'bad'); return; }
-    Object.assign(sel, { x: p.x, z: p.z, rot }); commit();
+    const t = P.turn(area, def(sel), sel.x, sel.z, sel.rot, dir, othersOf(sel), 0.8);
+    if (!t) { say('No room to turn it here', 'bad'); return; }
+    Object.assign(sel, { x: t.x, z: t.z, rot: t.rot }); commit();
+    if (t.k === 2) say(t.moved ? 'Turned 180° and moved to fit' : 'Turned 180° (no room for 90°)', 'warn');
+    else if (t.k === 3) say('Turned the other way (no room for 90°)', 'warn');
+    else if (t.moved) say('Turned and moved to fit', 'warn');
+    else msg = null;   // a plain quarter turn: the dock shows the live doors line again
   }
   /** pieces from a link or an old save that sit somewhere impossible: move them to the nearest valid spot, or switch them off */
   function normalize() {
@@ -424,47 +448,93 @@ export function createFurnish(opts) {
     c.sort((a, b) => (def(a).flat ? 1 : 0) - (def(b).flat ? 1 : 0)); // solid pieces win over rugs
     return c[0] || null;
   }
+  // rotate handle: a round arrow just outside a free corner of the selected piece (inside the plan, off other pieces if it can)
+  function handlePos() {
+    if (!sel || !sel.enabled || anim || twist || (drag && drag.live)) return null;
+    const bb = P.bbox(wrects(sel)), [ax, ay] = w2s(bb.x1, bb.z1), [bx, by] = w2s(bb.x2, bb.z2), o = 6, m = HANDLE_R + 2;
+    const solid = live().filter(q => q !== sel && !def(q).flat).flatMap(q => wrects(q));
+    let best = null;
+    [[bx + o, ay - o], [bx + o, by + o], [ax - o, ay - o], [ax - o, by + o]].forEach(([x, y], i) => {
+      const hx = Math.min(Math.max(x, m), W - m), hy = Math.min(Math.max(y, m), H - m), [wx, wz] = s2w(hx, hy);
+      const score = i + (Math.hypot(hx - x, hy - y) > 2 ? 4 : 0) + (solid.some(r => wx > r.x1 && wx < r.x2 && wz > r.z1 && wz < r.z2) ? 5 : 0);
+      if (!best || score < best.s) best = { x: hx, y: hy, s: score };
+    });
+    return best;
+  }
+  const handleAt = (px, py) => { const h = handlePos(); return h && Math.hypot(px - h.x, py - h.y) <= HANDLE_HIT ? h : null; };
   hitEl.addEventListener('pointerdown', e => {
     if (anim) return;
     try { hitEl.setPointerCapture(e.pointerId); } catch (x) {}
-    ptrs.set(e.pointerId, pos(e));
-    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; twist = { ang: Math.atan2(b[1] - a[1], b[0] - a[0]), acc: 0 }; drag = null; return; }
-    const [px, py] = pos(e); const it = pickAt(px, py); sel = it; msg = null;
+    const [px, py] = pos(e);
+    if (hand) return;   // one finger is on the rotate handle: nothing else until it lifts
+    // the round arrow at a corner of the selected piece turns it, on release (a slip off the handle does nothing)
+    if (!ptrs.size && handleAt(px, py)) { hand = { id: e.pointerId, x: px, y: py }; return; }
+    ptrs.set(e.pointerId, [px, py]);
+    if (ptrs.size === 2) {
+      if (drag && drag.moved) commit();   // keep what the first finger already moved
+      const [a, b] = [...ptrs.values()]; twist = { ang: Math.atan2(b[1] - a[1], b[0] - a[0]), acc: 0 }; drag = null; blank = false; return;
+    }
+    const it = pickAt(px, py); msg = null;
+    if (!it && sel) blank = true;   // empty floor: deselect on release, so two fingers around a piece still twist it
+    else sel = it;
     if (it) {
-      const [wx, wz] = s2w(px, py);
-      drag = { it, ox: it.x - wx, oz: it.z - wz, start: { x: it.x, z: it.z }, cur: { x: it.x, z: it.z }, res: { ok: true }, others: othersOf(it), moved: false };
+      const [wx, wz] = s2w(px, py), rot = P.clean(it.rot);
+      drag = { it, px, py, live: false, ox: it.x - wx, oz: it.z - wz, rot, start: { x: it.x, z: it.z, rot: it.rot }, cur: { x: it.x, z: it.z, rot }, res: { ok: true }, others: othersOf(it), moved: false };
     }
     refreshUI();
   });
   hitEl.addEventListener('pointermove', e => {
+    if (hand && e.pointerId === hand.id) return;
     if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, pos(e));
     if (twist && ptrs.size === 2 && sel) {
       const [a, b] = [...ptrs.values()]; const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
       let d = ang - twist.ang; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
       twist.ang = ang; twist.acc += d;
-      if (Math.abs(twist.acc) > rad(40)) { rotateSelected(twist.acc > 0 ? 1 : -1); twist.acc = 0; }
+      // screen angles grow clockwise (y points down): the piece turns the way the fingers do
+      if (Math.abs(twist.acc) > rad(40)) { rotateSelected(twist.acc > 0 ? CW : -CW); twist.acc = 0; }
       return;
     }
-    if (!drag) return; const [px, py] = pos(e), [wx, wz] = s2w(px, py), it = drag.it;
-    const n = P.snapPos(area, def(it), wx + drag.ox, wz + drag.oz, it.rot, drag.others);
-    drag.cur = n; drag.res = P.check(area, def(it), n.x, n.z, it.rot, drag.others);
+    if (!drag) return; const [px, py] = pos(e);
+    if (!drag.live) { if (Math.hypot(px - drag.px, py - drag.py) < 6) return; drag.live = true; msg = null; }   // a tap that wobbles is still a tap
+    const [wx, wz] = s2w(px, py), it = drag.it, fx = wx + drag.ox, fz = wz + drag.oz;
+    // a wardrobe or the TV that comes near a wall turns its back to it, live (place.js faceRoom)
+    const n = P.dragPose(area, def(it), fx, fz, drag.rot, drag.others);
+    if (n.turned) { drag.ox += n.fx - fx; drag.oz += n.fz - fz; }   // re-grab it there, so the finger keeps it against that wall
+    drag.rot = n.rot; drag.cur = { x: n.x, z: n.z, rot: n.rot }; drag.res = n.res;
     // the piece follows only while the spot is valid; a red ghost shows where the finger is
-    if (drag.res.ok && (n.x !== it.x || n.z !== it.z)) { it.x = n.x; it.z = n.z; applyObj(it); drag.moved = true; }
+    if (n.res.ok && (n.x !== it.x || n.z !== it.z || n.rot !== P.clean(it.rot))) { it.x = n.x; it.z = n.z; it.rot = n.rot; applyObj(it); drag.moved = true; }
   });
   const up = e => {
-    ptrs.delete(e.pointerId); if (ptrs.size < 2) twist = null;
-    if (ptrs.size > 0 || !drag) return;
-    const d = drag; drag = null; const it = d.it;
-    if (!d.res.ok) { // released on a spot that cannot hold it: nearest valid spot, or back where it was
-      const nv = P.nearestValid(area, def(it), d.cur.x, d.cur.z, [it.rot], d.others, 0.6);
-      if (nv) { it.x = nv.x; it.z = nv.z; say('Moved to the nearest spot that fits', 'warn'); }
-      else { it.x = d.start.x; it.z = d.start.z; say('Cannot go here: ' + (d.res.reason === 'overlap' ? 'it overlaps the ' + nameOf(d.res.by) : WHY[d.res.reason] || 'blocked') + '. Put back.', 'bad', 3600); }
-      applyObj(it); d.moved = it.x !== d.start.x || it.z !== d.start.z;
+    if (hand && e.pointerId === hand.id) {
+      const h = hand; hand = null; const [px, py] = pos(e);
+      if (e.type === 'pointerup' && sel && Math.hypot(px - h.x, py - h.y) < HANDLE_HIT) rotateSelected(CW);
+      return;
     }
-    if (d.moved) commit(); else refreshUI();
+    ptrs.delete(e.pointerId); if (ptrs.size < 2) twist = null;
+    if (ptrs.size > 0) return;
+    if (blank) { blank = false; sel = null; refreshUI(); return; }
+    if (!drag) return;
+    const d = drag; drag = null; const it = d.it;
+    if (!d.live) { // a tap: it only selects. The first time, say how to turn it.
+      if (!hinted) { hinted = true; say('Tip: tap the round arrow or Rotate to turn it', '', 3600); }
+      refreshUI(); return;
+    }
+    if (!d.res.ok) { // released on a spot that cannot hold it: nearest valid spot (a wall piece faces the room), or back where it was
+      const nv = P.settle(area, def(it), d.cur.x, d.cur.z, d.rot, d.others, 0.6);
+      if (nv) { Object.assign(it, nv); say('Moved to the nearest spot that fits', 'warn'); }
+      else { Object.assign(it, d.start); say('Cannot go here: ' + (d.res.reason === 'overlap' ? 'it overlaps the ' + nameOf(d.res.by) : WHY[d.res.reason] || 'blocked') + '. Put back.', 'bad', 3600); }
+      applyObj(it); d.moved = it.x !== d.start.x || it.z !== d.start.z || P.clean(it.rot) !== P.clean(d.start.rot);
+    }
+    if (!d.moved) { refreshUI(); return; }
+    commit();
+    if (!msg && def(it).back && P.clean(it.rot) !== P.clean(d.start.rot)) say(`${label(it)} turned to face the room`, 'ok');
   };
   hitEl.addEventListener('pointerup', up); hitEl.addEventListener('pointercancel', up);
-  hitEl.addEventListener('wheel', e => { if (sel) { e.preventDefault(); rotateSelected(e.deltaY > 0 ? 1 : -1); } }, { passive: false });
+  hitEl.addEventListener('wheel', e => {
+    if (!sel) return; e.preventDefault();
+    const now = performance.now(); if (now - wheelT < 350) return; wheelT = now;   // a trackpad swipe sends dozens of wheel events
+    rotateSelected(e.deltaY > 0 ? CW : -CW);
+  }, { passive: false });
 
   el.addEventListener('click', async e => {
     const card = e.target.closest('.fz-card'), pre = e.target.closest('.fz-pre'), tb = e.target.closest('.fz-tab[data-tab]'), b = e.target.closest('[data-a]');
@@ -472,7 +542,7 @@ export function createFurnish(opts) {
     if (pre) { const p = P.PRESETS.find(q => q.id === pre.dataset.p); if (p) applyPreset(p); return; }
     if (tb) { setTab(tb.dataset.tab); return; }
     if (!b) return; const a = b.dataset.a;
-    if (a === 'rot') rotateSelected(1);
+    if (a === 'rot') rotateSelected(CW);
     else if (a === 'undo') undo();
     else if (a === 'redo') redo();
     else if (a === 'done') { persist(); api.exit(); }
@@ -491,13 +561,16 @@ export function createFurnish(opts) {
     get active() { return active; },
     camera: cam,
     enter() {
-      if (active) return; active = true; sel = null; drag = null; anim = null; msg = null; lastMsg = '';
+      if (active) return; active = true; sel = null; drag = null; anim = null; msg = null; lastMsg = ''; hand = null; twist = null; blank = false; ptrs.clear();
       normalize(); applyAll(); setTab('pieces'); refreshUI(); el.classList.remove('hid');
       if (ui) { ui.dataset.prevMode = ui.dataset.mode; ui.dataset.mode = 'furnish'; }
       layoutView(); opts.onCamera && opts.onCamera(cam); opts.onEnter && opts.onEnter(); layoutView(); raf = requestAnimationFrame(loop);
     },
     exit() {
-      if (!active) return; active = false; cancelAnimationFrame(raf); el.classList.add('hid'); anim = null; drag = null;
+      if (!active) return;
+      if (anim) stepAnim(anim.t0 + 1e6);    // a preset still sliding: land it and commit, or the 3D visit keeps the old layout
+      if (drag && drag.moved) commit();     // same for a drag cut short
+      active = false; cancelAnimationFrame(raf); el.classList.add('hid'); anim = null; drag = null; hand = null; twist = null; ptrs.clear();
       document.documentElement.style.removeProperty('--dock-h');
       if (ui) ui.dataset.mode = ui.dataset.prevMode && ui.dataset.prevMode !== 'furnish' && ui.dataset.prevMode !== 'intro' ? ui.dataset.prevMode : 'visit';
       opts.onCamera && opts.onCamera(null); opts.onExit && opts.onExit();
