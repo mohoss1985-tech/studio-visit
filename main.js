@@ -95,13 +95,15 @@ async function boot() {
   controls.setPose(room.anchors.entrance);
   controls.on('tap-floor', p => controls.walkTo(p.x, p.z));
 
-  // overlay, tour (tour.json uses yaw 0 = -z; controls use yaw 0 = +z, so add PI)
+  // overlay + guide: one "visit" mode, the tour autoplays on top of free exploring
+  // (tour.json uses yaw 0 = -z; controls use yaw 0 = +z, so add PI)
   let tour, furnish;
   const overlay = createOverlay({
-    onStart: () => { controls.setZoom(1); tour.start(); }, onFree: () => {}, onTour: () => (tour.running ? tour.stop() : (controls.setZoom(1), tour.start())),
-    onExit: () => tour.stop(), onPrev: () => tour.prev(), onNext: () => tour.next(),
+    onStart: i => { controls.setZoom(1); tour.start(i || 0); },   // from the intro only: the one place zoom resets
+    onExplore: () => {}, onPlay: () => tour.toggle(),
+    onPrev: () => tour.prev(), onNext: () => tour.next(), onStep: i => tour.goTo(i),
     onStyled: on => { styled = !!on; light.setMode(styled ? 'styled' : 'real'); layout.forEach(apply); collider.set([...room.rects, ...furnRects()]); R.renderer.shadowMap.needsUpdate = true; },
-    onFurnish: () => furnish.enter(), onLang: () => {},
+    onFurnish: () => { tour.pause(true); furnish.enter(); }, onLang: () => {},
   });
   const stops = rawStops.map(s => ({ ...s, yaw: s.yaw + Math.PI, then: s.then ? { ...s.then, yaw: s.then.yaw + Math.PI } : undefined }));
   const openerByName = n => {
@@ -110,6 +112,9 @@ async function boot() {
     return a.openers.both || a.openers.left || Object.values(a.openers)[0];
   };
   tour = createTour({ controls, overlay, stops, openers: openerByName });
+  // looking around never stops the guide (its dwell waits); walking pauses autoplay and keeps the stop
+  controls.on('user-look', () => tour.onUserInput('look'));
+  controls.on('user-move', () => tour.onUserInput('move'));
   const planInfo = () => ({ w: 5.0, d: 5.0, rects: [...room.fixed.filter(r => r.id !== 'wall'), ...furnRects()], doors: room.doorZones });
   overlay.setPlan(planInfo());
 
@@ -144,7 +149,8 @@ async function boot() {
   const boxes = new WeakMap();
   const topOf = o => { let b = boxes.get(o); if (!b) { b = new THREE.Box3().setFromObject(o); boxes.set(o, b); } return b; };
   function updateTip(dt) {
-    if (overlay.mode !== 'visit') { if (tipObj) { tipObj = null; overlay.setTip(null); } return; }
+    // tags show whenever you are free to look, tour stop included; hidden while the camera glides between stops
+    if (overlay.mode !== 'visit' || tour.gliding) { if (tipObj) { tipObj = null; overlay.setTip(null); } return; }
     gazeT += dt;
     if (gazeT > 0.12) {
       gazeT = 0;
@@ -177,6 +183,7 @@ async function boot() {
       if (slowSecs >= 4) { shadowsOn = false; gl.shadowMap.enabled = false; light.spots.forEach(s => (s.castShadow = false)); }
     }
     controls.update(dt);
+    tour.update(dt);
     light.update(camera.position, dt);
     const p = controls.pose; overlay.setPose({ x: p.x, z: p.z, yaw: p.yaw - Math.PI });
   });
@@ -185,7 +192,7 @@ async function boot() {
   // test hook for screenshots: the parent page may set the camera, hide the UI and ask for render stats (nothing else)
   window.addEventListener('message', e => {
     const m = e.data; if (!m || m.studio !== 'debug' || window.parent === window) return;   // only when embedded for testing
-    if (m.pose) { tour.stop && tour.stop(); controls.setPose({ x: +m.pose.x, z: +m.pose.z, yaw: +m.pose.yaw + Math.PI, pitch: +m.pose.pitch || 0 }); }
+    if (m.pose) { tour.pause(true); controls.setPose({ x: +m.pose.x, z: +m.pose.z, yaw: +m.pose.yaw + Math.PI, pitch: +m.pose.pitch || 0 }); }
     if ('ui' in m) { const u = document.getElementById('ui'); if (u) u.style.visibility = m.ui ? '' : 'hidden'; }
     if (m.styled !== undefined) { styled = !!m.styled; light.setMode(styled ? 'styled' : 'real'); layout.forEach(apply); R.renderer.shadowMap.needsUpdate = true; }
     if (m.open) { const o = openerByName(m.open); o && o.toggle && o.toggle(); }

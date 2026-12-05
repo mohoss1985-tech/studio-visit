@@ -33,7 +33,8 @@
   body{height:100dvh;font-family:"IBM Plex Sans Arabic","Inter",system-ui,sans-serif;color:#F6F2EA;-webkit-text-size-adjust:100%;
        -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   /* the 3D view ends where the bottom dock starts: no buttons or text are ever drawn over the room */
-  :root{--dock-h:calc(122px + env(safe-area-inset-bottom,0px))}
+  /* dock = border 1 + steps bar 28 + gap 2 + info 56 + gap 2 + buttons 46 + padding 6 (ui/overlay.js) */
+  :root{--dock-h:calc(141px + env(safe-area-inset-bottom,0px))}
   html[data-mode=furnish]{--dock-h:0px}
   #c{position:fixed;top:0;left:0;width:100%;height:calc(100dvh - var(--dock-h));display:block;touch-action:none;outline:none;background:#12100E}
   #vig{position:fixed;top:0;left:0;right:0;bottom:var(--dock-h);pointer-events:none;z-index:1;background:radial-gradient(ellipse 85% 80% at 50% 48%,rgba(0,0,0,0) 58%,rgba(14,10,7,.32) 100%)}

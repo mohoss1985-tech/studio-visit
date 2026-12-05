@@ -2,25 +2,25 @@
  {
   "id": "C2",
   "asset": "pax",
-  "x": 0.29,
-  "z": 0.5,
-  "rot": 90,
+  "x": 2.21,
+  "z": 1.7,
+  "rot": -90,
   "enabled": true,
   "optional": true
  },
  {
   "id": "C1",
   "asset": "platsa",
-  "x": 0.21,
-  "z": 1.6,
-  "rot": 90,
+  "x": 2.29,
+  "z": 0.6,
+  "rot": -90,
   "enabled": true,
   "optional": true
  },
  {
   "id": "bed",
   "asset": "bed",
-  "x": 1.62,
+  "x": 0.88,
   "z": 1.045,
   "rot": 0,
   "enabled": true,
@@ -39,7 +39,7 @@
   "id": "tv",
   "asset": "tv",
   "x": 0.02,
-  "z": 2.85,
+  "z": 2.72,
   "rot": 90,
   "enabled": true,
   "optional": true

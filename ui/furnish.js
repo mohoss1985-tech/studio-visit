@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { t, pick, onLang } from './i18n.js';
 import { ensureStyles } from './overlay.js';
 
-const STORE = 'studio.layout.v2';   // v2: Mo's plan (couch bottom-left, corridor bottom-right); old saved layouts are ignored
+const STORE = 'studio.layout.v3';   // v3: C1 under the window, C2 after it; older saved layouts are ignored
 const SNAP = 0.05, WALL_SNAP = 0.08, WALK_MIN = 0.6, EPS = 0.004;
 const rad = d => (d * Math.PI) / 180;
 

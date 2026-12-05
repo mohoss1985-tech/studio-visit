@@ -60,9 +60,22 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
   dom.style.webkitTouchCallout = 'none';
   const rectOf = () => dom.getBoundingClientRect();
 
+  function cancelLook() { if (look) { const r = look.resolve; look = null; r(false); } }
   function cancelAnims() {
     if (walk) { const r = walk.resolve; walk = null; r(false); }
-    if (look) { const r = look.resolve; look = null; r(false); }
+    cancelLook();
+  }
+  // The guide (ui/tour.js) listens to these. Looking or zooming takes over only a scripted turn, never the walk;
+  // walking cancels both. When something was cancelled the event goes out at once (before the cancelled
+  // promise settles) so the guide knows why; otherwise it is throttled.
+  let lookEmit = 0, moveEmit = 0;
+  function userLook() {
+    const had = !!look; cancelLook();
+    const n = performance.now(); if (had || n - lookEmit > 80) { lookEmit = n; emit('user-look'); }
+  }
+  function userMove() {
+    const had = !!(walk || look); cancelAnims();
+    const n = performance.now(); if (had || n - moveEmit > 120) { moveEmit = n; emit('user-move'); }
   }
   function onDown(e) {
     if (!api.enabled) return;
@@ -76,7 +89,7 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
       const walking = joy && joy.moved && performance.now() - joy.t > 250;
       if (touches.size === 2 && !walking) {
         if (joy) { joy = null; hideJoy(); }
-        looks.clear(); cancelAnims();
+        looks.clear(); userLook();   // a pinch is a look: it may stop a scripted turn, never a walk
         const [a, b] = [...touches.keys()];
         pinch = { a, b, d0: tdist(), z0: zoom };
         e.preventDefault(); return;
@@ -94,14 +107,14 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
   function onMove(e) {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && (e.pointerId === pinch.a || e.pointerId === pinch.b)) {
-      if (touches.size >= 2) setZoom(pinch.z0 * tdist() / pinch.d0);
+      if (touches.size >= 2) { setZoom(pinch.z0 * tdist() / pinch.d0); userLook(); }
       e.preventDefault(); return;
     }
     if (ignore.has(e.pointerId)) { e.preventDefault(); return; }
     if (joy && e.pointerId === joy.id) {
       let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
       const d = Math.hypot(dx, dy);
-      if (d > 8) { joy.moved = true; if (walk) cancelAnims(); }
+      if (d > 8) { joy.moved = true; userMove(); }   // past the dead zone: the visitor walks
       if (d > JR) { dx *= JR / d; dy *= JR / d; }
       joy.dx = dx; joy.dy = dy; moveKnob(dx, dy);
       e.preventDefault(); return;
@@ -110,8 +123,9 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     if (!l) return;
     const dx = e.clientX - l.x, dy = e.clientY - l.y;
     l.x = e.clientX; l.y = e.clientY;
-    if (!l.moved && Math.hypot(e.clientX - l.sx, e.clientY - l.sy) > 8) { l.moved = true; cancelAnims(); }
+    if (!l.moved && Math.hypot(e.clientX - l.sx, e.clientY - l.sy) > 8) l.moved = true;
     if (l.moved && api.enabled) {
+      userLook();   // cancels only a scripted turn: a walk in progress (tour glide, tap-to-walk) carries on
       const k = 0.0042 * api.lookSpeed / zoom;
       pose.yaw = wrap(pose.yaw - dx * k);
       pose.pitch = THREE.MathUtils.clamp(pose.pitch - dy * k, -PITCH_MAX, PITCH_MAX);
@@ -147,16 +161,23 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
   dom.addEventListener('touchstart', stop, { passive: false });   // blocks scroll / pinch zoom / long-press on iOS
   dom.addEventListener('touchmove', stop, { passive: false });
   for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, stop, { passive: false });
-  dom.addEventListener('wheel', (e) => { e.preventDefault(); if (api.enabled) setZoom(zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  dom.addEventListener('wheel', (e) => { e.preventDefault(); if (api.enabled) { setZoom(zoom * Math.exp(-e.deltaY * 0.0015)); userLook(); } }, { passive: false });
 
   // ---------- keyboard (e.code: physical keys, so WASD also works as ZQSD on AZERTY)
   const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyE']);
-  const kd = (e) => { if (!KEYS.has(e.code) || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return; keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); if (walk && api.enabled) cancelAnims(); };
+  const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown']);   // the rest turn (a look) or sprint
+  const kd = (e) => {
+    if (!KEYS.has(e.code) || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
+    keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault();
+    if (!api.enabled) return;
+    if (MOVE_KEYS.has(e.code)) userMove(); else if (!e.code.startsWith('Shift')) userLook();
+  };
   const ku = (e) => keys.delete(e.code);
   const blur = () => { keys.clear(); };
   const kz = (e) => {
     if (!api.enabled || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
-    if (e.key === '+' || e.key === '=') setZoom(zoom * 1.2); else if (e.key === '-' || e.key === '_') setZoom(zoom / 1.2); else if (e.key === '0') setZoom(1);
+    const z = e.key === '+' || e.key === '=' ? zoom * 1.2 : e.key === '-' || e.key === '_' ? zoom / 1.2 : e.key === '0' ? 1 : null;
+    if (z !== null) { setZoom(z); userLook(); }
   };
   window.addEventListener('keydown', kz);
   window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', blur);
@@ -173,7 +194,10 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     }
     camera.updateMatrixWorld();
     ray.setFromCamera(ndc(cx, cy), camera);
-    if (ray.ray.intersectPlane(plane, hitV) && hitV.distanceTo(camera.position) < 12) emit('tap-floor', { x: hitV.x, z: hitV.z });
+    if (ray.ray.intersectPlane(plane, hitV) && hitV.distanceTo(camera.position) < 12) {
+      emit('user-move');   // first, so the guide lets go before the integrator starts this walk
+      emit('tap-floor', { x: hitV.x, z: hitV.z });
+    }
   }
 
   // ---------- movement
@@ -201,11 +225,11 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
       if (keys.has('ArrowRight') || keys.has('KeyE')) turn -= 1;
       if (keys.has('ShiftLeft') || keys.has('ShiftRight')) boost = SPRINT / WALK;
     }
-    if (turn) { pose.yaw = wrap(pose.yaw + turn * 1.8 * dt); if (walk) cancelAnims(); }
+    if (turn) { userLook(); pose.yaw = wrap(pose.yaw + turn * 1.8 * dt); }   // turn keys are a look: the walk goes on
     const m = Math.hypot(fx, fz);
     if (m > 1) { fx /= m; fz /= m; }
     const target = Math.min(1, m);
-    if (m > 0.001 && walk) cancelAnims();
+    if (m > 0.001) userMove();
     vel += (target - vel) * Math.min(1, dt * 12);              // light smoothing
     if (m > 0.001) { const sy = Math.sin(pose.yaw), cy = Math.cos(pose.yaw); ld.x = sy * fz - cy * fx; ld.z = cy * fz + sy * fx; const l = Math.hypot(ld.x, ld.z) || 1; ld.x /= l; ld.z /= l; }
     if (vel > 0.01) { const sp = WALK * boost * vel * dt; moved += tryMove(pose.x + ld.x * sp, pose.z + ld.z * sp); }
@@ -273,6 +297,8 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
   };
   api.setZoom = setZoom;
   Object.defineProperty(api, 'zoom', { get: () => zoom });
+  /** true while a look finger (or the mouse button, or a pinch) is down on the view: the guide's dwell waits */
+  Object.defineProperty(api, 'holding', { get: () => looks.size > 0 || !!pinch });
   api.on = function (evt, fn) { (handlers[evt] = handlers[evt] || []).push(fn); return () => { handlers[evt] = handlers[evt].filter((f) => f !== fn); }; };
   api.dispose = function () {
     dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointermove', onMove);
