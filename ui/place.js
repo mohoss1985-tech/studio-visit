@@ -13,6 +13,8 @@ const D2R = Math.PI / 180;
 // What the catalog cannot say: which pieces lean on a wall, how high a wall TV hangs, soft = no collision.
 export const TRAITS = {
   pax: { back: true }, platsa: { back: true },
+  bergsbo200: { back: true, slide: 2 }, bergsbo150: { back: true, slide: 2 },   // PAX + BERGSBO sliding doors: 2 leaves, no swing
+  otis: { back: true, slide: 2 },                                                // Home Centre Otis: 2 sliding doors, no swing
   tv: { back: true, low: 0.92, soft: true },   // hangs at 1.2 m: low furniture goes under it
   bed: { top: 0.5 },                            // frame height; the headboard stays out of the TV's way
   rug: { soft: true },
@@ -46,7 +48,7 @@ export function makeDef(asset, cat = {}) {
   const w = cat.size ? cat.size.w : 0.6, d = cat.size ? cat.size.d : 0.6, tr = TRAITS[asset] || {};
   const flat = !!cat.flat;
   return {
-    asset, flat, back: !!tr.back, soft: flat || !!tr.soft,
+    asset, flat, back: !!tr.back, soft: flat || !!tr.soft, slide: tr.slide || 0,
     rects: cat.footprint && cat.footprint.length ? cat.footprint : [{ x1: -w / 2, z1: -d / 2, x2: w / 2, z2: d / 2 }],
     low: tr.low || 0, top: tr.top || (cat.size ? cat.size.h : 1),
   };
@@ -274,11 +276,28 @@ export function swings(it, obstacles) {
   return { pct: Math.round(100 * doors.reduce((a, d) => a + d.share, 0) / doors.length), doors };
 }
 
-/** every enabled wardrobe's swing, and the mean of all door openings (null when there is no wardrobe) */
+export const TRACK_IN = 0.04;   // the slide track is drawn 4 cm inside the front of a sliding wardrobe (its rail zone)
+/**
+ * Sliding doors never swing: every leaf counts as fully free (front access is the normal clearance in front, shown in cm).
+ * Returns {slide:true, pct:100, doors:[{share:1, free:USE_DEG, maxDeg:USE_DEG, by:null}...], track:[[x,z],[x,z]]} (world metres),
+ * track = a line along the front, inside the footprint, for the plan.
+ */
+export function slideDoors(it, def) {
+  const b = bbox(def.rects), z = b.z2 - TRACK_IN;
+  const track = [[b.x1 + 0.03, z], [b.x2 - 0.03, z]].map(([lx, lz]) => {
+    const q = rotRect({ x1: lx, z1: lz, x2: lx, z2: lz }, it.rot); return [r3(q.x1 + it.x), r3(q.z1 + it.z)];
+  });
+  const doors = Array.from({ length: def.slide }, () => ({ share: 1, free: USE_DEG, maxDeg: USE_DEG, by: null }));
+  return { slide: true, pct: 100, doors, track };
+}
+
+/** every enabled wardrobe's doors (hinged: swing, sliding: always free), and the mean of all door openings (null when there is no wardrobe) */
 export function layoutSwings(area, items, defs) {
   const live = items.filter(i => i.enabled), others = live.map(i => otherOf(i, defs[i.asset]));
   const out = {}; let sum = 0, n = 0;
   for (const i of live) {
+    const d = defs[i.asset];
+    if (d && d.slide) { const s = slideDoors(i, d); out[i.id] = s; sum += s.pct * s.doors.length; n += s.doors.length; continue; }
     if (!WARD[i.asset]) continue;
     const sw = swings(i, doorObstacles(area, others.filter(o => o.id !== i.id)));
     out[i.id] = sw; sum += sw.pct * sw.doors.length; n += sw.doors.length;
@@ -291,8 +310,34 @@ export const PRESETS = [
   { id: 'original', name: 'Original', items: { bed: [0.925, 1.045, 0], C2: [2.21, 1.70, 270], C1: [2.29, 0.60, 270], couch: [1.15, 3.445, 180], tv: [0.02, 2.72, 90] } },
   { id: 'doors', name: 'Doors open', items: { bed: [0.925, 3.155, 180], C1: [0.60, 0.21, 0], C2: [2.00, 0.29, 0], tv: [0.02, 1.70, 90], lamp: [0.20, 1.45, 0], plant: [2.30, 1.60, 0], rug: [0.95, 1.65, 90] } },
   { id: 'wall', name: 'Wardrobe wall', items: { bed: [1.045, 0.925, 90], C2: [0.29, 2.50, 90], C1: [0.21, 3.60, 90], tv: [1.80, 4.175, 180], rug: [1.80, 3.00, 0], plant: [2.30, 2.15, 0], lamp: [2.30, 3.90, 0] } },
+  // the default layout with C1 and C2 off and the Otis sliding wardrobe on the right wall, flush in the window corner (12 cm from the bed, 5 cm under the AC)
+  { id: 'otis', name: 'Otis wardrobe', items: { bed: [0.925, 1.045, 0], otis: [2.235, 0.96, 270], couch: [1.15, 3.445, 180], tv: [0.02, 2.72, 90] } },
 ];
 /** layout rows for a preset (pieces not listed are switched off but keep their last spot) */
 export function presetRows(p, layout) {
   return layout.map(o => { const a = p.items[o.id]; return a ? { ...o, x: a[0], z: a[1], rot: a[2], enabled: true } : { ...o, enabled: false }; });
+}
+
+// ---------- layout <-> share link / saved layout (pure, so Node tests it; ui/furnish.js re-exports it)
+const b64u = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+/** Compact JSON {v:2,i:[[id,xcm,zcm,rot,enabled01],...]} as base64url. */
+export function encodeLayout(layout) {
+  return b64u(JSON.stringify({ v: 2, i: layout.map(o => [o.id, Math.round(o.x * 100), Math.round(o.z * 100), o.rot | 0, o.enabled ? 1 : 0]) }));
+}
+/** Merge an encoded layout into `base` (by id). Returns a new array, or null when invalid.
+ *  A piece the link does not name (a link made before that piece existed) keeps its base row, so it stays off.
+ *  Old v1 links: plant and lamp were hidden unless Styled, so they stay off instead of popping up. */
+export function decodeLayout(str, base) {
+  try {
+    const j = JSON.parse(unb64u(str)); if (!Array.isArray(j.i)) return null;
+    const m = new Map(j.i.map(a => [a[0], a]));
+    return base.map(o => {
+      const a = m.get(o.id); if (!a) return { ...o };
+      const x = a[1] / 100, z = a[2] / 100, r = +a[3];
+      if (!isFinite(x) || !isFinite(z) || !isFinite(r)) return { ...o };
+      const old = j.v !== 2 && (o.id === 'plant' || o.id === 'lamp');
+      return { ...o, x, z, rot: clean(r), enabled: !!a[4] && !old };
+    });
+  } catch (e) { return null; }
 }

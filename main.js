@@ -23,10 +23,17 @@ const FACT = {
   sofa: M => F.makeSofaFRIHETEN(M, { chaise: 'right' }), chest: M => F.makeChestMALM2(M), table: M => F.makeTableBURVIK(M),
   rug: M => F.makeRug(M, { kind: 'fur', w: 1.0, l: 1.5 }), tv: M => F.makeTV55(M, { wall: true, y: 1.2, w: 0.96, h: 0.56 }),
   plant: M => F.makePlant(M, { h: 0.9 }), lamp: M => F.makeFloorLamp(M),
+  // pieces to try (off by default): PAX + BERGSBO sliding doors in two IKEA sizes (one builder), SANDSBERG table and 2 chairs
+  bergsbo200: M => F.makeWardrobeBERGSBO(M, { w: 2.0, h: 2.36, label: 'Sliding wardrobe 200' }),
+  bergsbo150: M => F.makeWardrobeBERGSBO(M, { w: 1.5, h: 2.01, label: 'Sliding wardrobe 150' }),
+  sandsberg: M => F.makeTableSetSANDSBERG(M),
+  otis: M => F.makeWardrobeOTIS(M), mulig: M => F.makeRackMULIG(M),   // Home Centre Otis (sliding, like BERGSBO), IKEA MULIG rack
 };
 const LABELS = {
   pax: { en: 'Wardrobe C2' }, platsa: { en: 'Wardrobe C1' }, bed: { en: 'Bed' }, sofa: { en: 'Couch' }, chest: { en: 'Bedside chest' },
   table: { en: 'Side table' }, rug: { en: 'Rug' }, tv: { en: 'TV' }, plant: { en: 'Plant' }, lamp: { en: 'Floor lamp' },
+  bergsbo200: { en: 'Sliding wardrobe 200' }, bergsbo150: { en: 'Sliding wardrobe 150' }, sandsberg: { en: 'Table and 2 chairs' },
+  otis: { en: 'Sliding wardrobe Otis' }, mulig: { en: 'Clothes rack' },
 };
 const NO_COLLIDE = new Set(['rug', 'tv']);   // flat or wall-hung: you walk over / past them. Plant and lamp are solid now.
 // name tag shown when you look at a piece (sizes are Mo's own numbers)
@@ -36,6 +43,9 @@ const TIPS = {
   tv: { name: 'TV', detail: '43 inch · 96 cm wide' }, chest: { name: 'Bedside chest', detail: 'IKEA MALM · 40 × 48 cm' },
   table: { name: 'Side table', detail: 'IKEA BURVIK · Ø 38 cm' }, rug: { name: 'Rug', detail: '100 × 150 cm' },
   plant: { name: 'Plant' }, lamp: { name: 'Floor lamp' },
+  bergsbo200: { name: 'Sliding wardrobe (BERGSBO)', detail: '200 × 66 × 236 cm' }, bergsbo150: { name: 'Sliding wardrobe (BERGSBO)', detail: '150 × 66 × 201 cm' },
+  sandsberg: { name: 'Table and 2 chairs (SANDSBERG)', detail: 'table 67 × 67 × 75 cm, chairs 39 × 47 × 77 cm' },
+  otis: { name: 'Sliding wardrobe (Otis)', detail: '192 × 53 × 200 cm' }, mulig: { name: 'Clothes rack (MULIG)', detail: '99 × 46 × 152 cm' },
 };
 const ROOM = { x1: 0, z1: 0, x2: 2.5, z2: 4.2 };
 

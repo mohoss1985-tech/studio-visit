@@ -47,9 +47,26 @@ export const CSS = `
 .bar .b-start,.bar .b-play.go{color:#1b130b;background:linear-gradient(145deg,#D9A56C,#B67A42)}
 .bar .b-start:active,.bar .b-play.go:active{background:linear-gradient(145deg,#C99862,#A66E3A)}
 .bar .b-start svg,.bar .b-play svg{width:18px;height:18px}
+/* secondary accent: gold outline + tint (Furnish, Rearrange). Becomes the gold primary once the tour is done */
+.bar .b-furnish,.bar .b-rearr{position:relative;color:var(--gold);background:rgba(200,146,90,.14);box-shadow:inset 0 0 0 1.5px rgba(200,146,90,.7)}
+.bar .b-furnish:active,.bar .b-rearr:active{background:rgba(200,146,90,.28)}
+#ui[data-done] .b-furnish{color:#1b130b;background:linear-gradient(145deg,#D9A56C,#B67A42);box-shadow:none}
+#ui[data-done] .b-furnish:active{background:linear-gradient(145deg,#C99862,#A66E3A)}
+#ui[data-done] .b-play{color:var(--tx2);background:rgba(246,242,234,.06)}
+.bar .b-rearr svg{width:19px;height:19px}
+/* intro: three actions share the row, labels wrap to two lines instead of being cut */
+#ui[data-mode=intro] .bar button{padding:0 6px;gap:5px;font-size:14px;line-height:1.1;white-space:normal;text-align:center}
+#ui[data-mode=intro] .bar .b-start{flex:1 1 0}#ui[data-mode=intro] .bar .b-free{flex:.85 1 0}#ui[data-mode=intro] .bar .b-rearr{flex:1.25 1 0}
+#ui[data-mode=intro] .bar button span{overflow:visible;text-overflow:clip}
+#ui[data-mode=intro] .bar .b-start svg,#ui[data-mode=intro] .bar .b-rearr svg{width:17px;height:17px;flex:none}
+.fdot{position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 0 rgba(200,146,90,.7);animation:fpulse 1.8s ease-out infinite;pointer-events:none}
+#ui[data-done] .fdot{background:#fff}
+#ui[data-seen] .fdot,#ui[data-mode=intro] .fdot{display:none}
+@keyframes fpulse{0%{box-shadow:0 0 0 0 rgba(200,146,90,.75)}80%,100%{box-shadow:0 0 0 9px rgba(200,146,90,0)}}
+@media (prefers-reduced-motion:reduce){.fdot{animation:none}}
 @media (max-width:360px){.bar button{font-size:14px;gap:5px;padding:0 6px}.bar button svg{width:19px;height:19px}}
 /* name tag of what you look at + a small aim dot at the centre of the 3D view */
-.tip{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;align-items:baseline;gap:7px;max-width:min(320px,86vw);padding:6px 12px;border-radius:999px;
+.tip{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:7px;row-gap:1px;max-width:min(360px,92vw);padding:6px 12px;border-radius:999px;
  background:rgba(18,16,14,.74);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(246,242,234,.16);
  white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s ease;will-change:transform}
 .tip.show{opacity:1}
@@ -61,6 +78,7 @@ export const CSS = `
 /* modes: intro | visit | furnish. Arrows only once the guide has a stop */
 #ui:not([data-mode=visit]) .nb,#ui[data-guide=off] .nb{display:none}
 #ui[data-mode=intro] .b-play,#ui[data-mode=intro] .b-styled,#ui[data-mode=intro] .b-furnish,#ui[data-mode=intro] .b-top{display:none}
+#ui:not([data-mode=intro]) .b-rearr{display:none}
 /* visit has 4 buttons: size them to their content so labels are never cut at 393 px */
 #ui[data-mode=visit] .bar button{flex:1 1 auto;padding:0 5px;gap:5px}
 #ui[data-mode=visit] .bar button svg{width:19px;height:19px}
@@ -114,9 +132,10 @@ export function createOverlay(h = {}) {
     <nav class="bar">
       <button data-act="start" class="b-start"><i>${I.play}</i><span data-k="intro.play"></span></button>
       <button data-act="explore" class="b-free"><span data-k="intro.free"></span></button>
+      <button data-act="rearrange" class="b-rearr"><i>${I.furnish}</i><span data-k="intro.rearrange"></span></button>
       <button data-act="play" class="b-play"><i></i><span></span></button>
       <button data-act="styled" class="b-styled"><i>${I.styled}</i><span></span></button>
-      <button data-act="furnish" class="b-furnish"><i>${I.furnish}</i><span></span></button>
+      <button data-act="furnish" class="b-furnish"><i>${I.furnish}</i><span></span><em class="fdot" aria-hidden="true"></em></button>
       <button data-act="top" class="b-top" aria-pressed="false"><i>${I.top}</i><span data-k="bar.top"></span></button>
     </nav>
   </div>`;
@@ -126,6 +145,9 @@ export function createOverlay(h = {}) {
     play: $('.b-play'), playIcon: $('.b-play i'), playLbl: $('.b-play span'), styledLbl: $('.b-styled span'), furnishLbl: $('.b-furnish span'),
     map: $('.map'), canvas: $('.map canvas'), tip: $('.tip'), tipName: $('.tip b'), tipDetail: $('.tip span')
   };
+  const SEEN_KEY = 'studio.furnishSeen';
+  let seen = false, tipShown = false;
+  try { seen = localStorage.getItem(SEEN_KEY) === '1'; } catch (e) {}
   let mode = 'intro', styled = false, toastRaw = null, toastTimer = null;
   // guide state, pushed by ui/tour.js every frame (only changes touch the DOM)
   let gs = { index: -1, n: 0, playing: false, gliding: false, done: false, titles: [], captions: [], progress: 0, away: false };
@@ -190,7 +212,8 @@ export function createOverlay(h = {}) {
     q.next.disabled = gs.done;
     q.playIcon.innerHTML = gs.playing ? I.pause : I.play;
     q.playLbl.textContent = t(gs.playing ? 'bar.pause' : gs.done ? 'bar.replay' : 'bar.play');
-    q.play.classList.toggle('on', gs.playing); q.play.classList.toggle('go', !gs.playing);
+    if (gs.done) root.dataset.done = ''; else delete root.dataset.done;
+    q.play.classList.toggle('on', gs.playing); q.play.classList.toggle('go', !gs.playing && !gs.done);
     paintSteps(); renderInfo();
   }
 
@@ -203,10 +226,17 @@ export function createOverlay(h = {}) {
     renderGuide(); drawMap();
   }
 
+  function markSeen() {
+    seen = true; root.dataset.seen = '';
+    try { localStorage.setItem(SEEN_KEY, '1'); } catch (e) {}
+  }
+  if (seen) root.dataset.seen = '';
+
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const a = b.dataset.act;
-    if (a === 'start') { api.setMode('visit'); h.onStart && h.onStart(0); }
+    if (a === 'rearrange') { markSeen(); api.setMode('visit'); h.onFurnish && h.onFurnish(); }
+    else if (a === 'start') { api.setMode('visit'); h.onStart && h.onStart(0); }
     else if (a === 'explore') { api.setMode('visit'); (h.onExplore || h.onFree || (() => {}))(); }
     else if (a === 'play') h.onPlay && h.onPlay();
     else if (a === 'step') {
@@ -217,7 +247,7 @@ export function createOverlay(h = {}) {
     else if (a === 'prev') h.onPrev && h.onPrev();
     else if (a === 'next') h.onNext && h.onNext();
     else if (a === 'styled') { api.setStyled(!styled); h.onStyled && h.onStyled(styled); api.toast(t(styled ? 'toast.styledOn' : 'toast.styledOff')); }
-    else if (a === 'furnish') h.onFurnish && h.onFurnish();
+    else if (a === 'furnish') { markSeen(); h.onFurnish && h.onFurnish(); }
     else if (a === 'top') h.onTop && h.onTop();
   });
 
@@ -255,6 +285,7 @@ export function createOverlay(h = {}) {
     setGuide(s) {
       gs = { ...gs, ...s };
       if (gs.titles.length !== stepEls.length) { buildSteps(); gKey = ''; }
+      if (!seen && !tipShown && mode === 'visit' && gs.index >= 2) { tipShown = true; api.toast(t('toast.furnishTip'), 4000); }
       const key = [gs.index, gs.n, gs.playing, gs.gliding, gs.done, gs.away].join('|');
       if (key !== gKey) { gKey = key; renderGuide(); return; }
       const i = gs.index;
@@ -281,7 +312,10 @@ export function createOverlay(h = {}) {
     /** name tag: setTip({name, detail}, x, y) at canvas pixel x,y (tag sits above the point); setTip(null) hides */
     setTip(tip, x, y) {
       if (!tip) { q.tip.classList.remove('show'); api._tip = null; return; }
-      if (api._tip !== tip) { api._tip = tip; q.tipName.textContent = tip.name; q.tipDetail.textContent = tip.detail || ''; q.tipDetail.hidden = !tip.detail; }
+      if (api._tip !== tip) { api._tip = tip; q.tipName.textContent = tip.name; q.tipDetail.textContent = tip.detail || ''; q.tipDetail.hidden = !tip.detail; api._tipW = q.tip.offsetWidth; }
+      // a long tag (the detail wraps to a 2nd line past the max width) stays fully on screen: clamp its centre by its real width
+      const W = q.tip.parentElement ? q.tip.parentElement.clientWidth : 0, half = (api._tipW || 0) / 2 + 8;
+      if (W > 2 * half) x = Math.min(Math.max(x, half), W - half);
       q.tip.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-100%)`;
       q.tip.classList.add('show');
     },

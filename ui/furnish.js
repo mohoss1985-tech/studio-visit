@@ -8,28 +8,9 @@ const STORE = 'studio.layout.v5';   // v5: plant and lamp are normal pieces (v4 
 const rad = d => (d * Math.PI) / 180;
 const VIEW = { x1: -0.12, z1: -0.12, x2: 4.0, z2: 4.42 };   // what the plan shows: main room, hall, a margin of wall
 
-// ---------- layout <-> URL hash ---------------------------------------------
-const b64u = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const unb64u = s => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-/** Compact JSON {v:2,i:[[id,xcm,zcm,rot,enabled01],...]} as base64url. */
-export function encodeLayout(layout) {
-  return b64u(JSON.stringify({ v: 2, i: layout.map(o => [o.id, Math.round(o.x * 100), Math.round(o.z * 100), o.rot | 0, o.enabled ? 1 : 0]) }));
-}
-/** Merge an encoded layout into `base` (by id). Returns a new array, or null when invalid.
- *  Old v1 links: plant and lamp were hidden unless Styled, so they stay off instead of popping up. */
-export function decodeLayout(str, base) {
-  try {
-    const j = JSON.parse(unb64u(str)); if (!Array.isArray(j.i)) return null;
-    const m = new Map(j.i.map(a => [a[0], a]));
-    return base.map(o => {
-      const a = m.get(o.id); if (!a) return { ...o };
-      const x = a[1] / 100, z = a[2] / 100, r = +a[3];
-      if (!isFinite(x) || !isFinite(z) || !isFinite(r)) return { ...o };
-      const old = j.v !== 2 && (o.id === 'plant' || o.id === 'lamp');
-      return { ...o, x, z, rot: P.clean(r), enabled: !!a[4] && !old };
-    });
-  } catch (e) { return null; }
-}
+// ---------- layout <-> URL hash (codec in place.js: v:2 links, a piece a link does not name stays off) ----------
+const { encodeLayout, decodeLayout } = P;
+export { encodeLayout, decodeLayout };
 export function layoutHash(layout) { return '#l=' + encodeLayout(layout); }
 /** Apply #l=... (priority) or localStorage onto `layout` IN PLACE. Returns 'hash' | 'saved' | null. */
 export function restoreLayout(layout) {
@@ -49,7 +30,10 @@ const ICON = {
   undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
   redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),
   walk: svg('<circle cx="13" cy="4.5" r="1.8"/><path d="M12 8l-2.5 4 3 2.5L12 21M12 8l3 2.5 3 .5M9.5 12L6 14"/>'),
-  // top-down glyphs of the 10 pieces
+  // top-down glyphs of the 15 pieces
+  rack: svg('<path d="M5 4.5v15M19 4.5v15M5 12h14"/><path d="M8.5 9.5h7M8.5 14.5h7" stroke-dasharray="1.5 2"/>'),   // two end feet, the rail, the low shelf bars
+  slide: svg('<rect x="3" y="4" width="18" height="8" rx="1"/><rect x="3" y="13.4" width="9.6" height="2.4" rx=".6"/><rect x="11.4" y="17.2" width="9.6" height="2.4" rx=".6"/>'),   // body + two leaves on two tracks
+  dining: svg('<rect x="6.5" y="7" width="11" height="10" rx="1"/><rect x="9" y="2.5" width="6" height="3" rx="1"/><rect x="9" y="18.5" width="6" height="3" rx="1"/>'),
   sofa: svg('<path d="M3 4h18v10h-7v6H3z"/><path d="M3 9h11"/>'),
   bed: svg('<rect x="5" y="3" width="14" height="18" rx="2"/><rect x="7.2" y="5" width="4" height="4" rx="1"/><rect x="12.8" y="5" width="4" height="4" rx="1"/>'),
   ward: svg('<rect x="3" y="4" width="18" height="6" rx="1"/><path d="M12 4v6M5 10a6 6 0 0 0 6 6M19 10a6 6 0 0 1-6 6"/>'),
@@ -60,9 +44,9 @@ const ICON = {
   plant: svg('<g><ellipse cx="12" cy="6.6" rx="2.3" ry="4"/><ellipse cx="12" cy="17.4" rx="2.3" ry="4"/><ellipse cx="6.6" cy="12" rx="4" ry="2.3"/><ellipse cx="17.4" cy="12" rx="4" ry="2.3"/></g><circle cx="12" cy="12" r="1.2"/>'),
   lamp: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.4"/>'),
 };
-const GLYPH = { pax: 'ward', platsa: 'ward', bed: 'bed', sofa: 'sofa', tv: 'tv', chest: 'chest', table: 'table', rug: 'rug', plant: 'plant', lamp: 'lamp' };
-// library order: the owner's furniture first, then the loose pieces
-const ORDER = ['couch', 'bed', 'C1', 'C2', 'tv', 'chest', 'table', 'rug', 'plant', 'lamp'];
+const GLYPH = { pax: 'ward', platsa: 'ward', bergsbo200: 'slide', bergsbo150: 'slide', otis: 'slide', mulig: 'rack', bed: 'bed', sofa: 'sofa', tv: 'tv', chest: 'chest', table: 'table', sandsberg: 'dining', rug: 'rug', plant: 'plant', lamp: 'lamp' };
+// library order: the owner's furniture first, then the pieces to try (sliding wardrobes next to C1/C2), then the loose pieces
+const ORDER = ['couch', 'bed', 'C1', 'C2', 'slide200', 'slide150', 'otis', 'mulig', 'tv', 'chest', 'table', 'dining', 'rug', 'plant', 'lamp'];
 const WHY = { wall: 'wall', kitchen: 'kitchen', bathroom: 'bathroom', outside: 'outside the floor', door: 'door zone' };
 // the plan shows -z up and +x right, so a turn that looks clockwise on screen takes 90 degrees off rot
 const CW = -1;
@@ -95,11 +79,15 @@ function injectCSS() {
   #ui .fz-card.sel{border:2px solid var(--gold);background:rgba(200,146,90,.16)}
   .fz-card svg{width:28px;height:28px;margin-bottom:1px}
   .fz-card b{font-size:13px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* a name too long for one line (Sliding wardrobe 200, Table and 2 chairs, Bedside chest...) takes two lines and a smaller glyph */
+  #ui .fz-card.two{padding-left:0;padding-right:0}.fz-card.two small{font-size:12px;white-space:nowrap}
+  .fz-card.two svg{width:22px;height:22px}.fz-card.two b{font-size:12px;white-space:normal;line-height:1.1;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .fz-card small{font-size:13px;color:var(--tx2)}
   .fz-card em{font-style:normal;font-size:13px;font-weight:700;color:var(--gold)}.fz-card.on em{color:var(--tx2);font-weight:500}
   .fz-lay{display:none;flex-direction:column;gap:4px}
-  .fz-cards{display:flex;gap:6px;height:60px}
-  #ui .fz-pre{flex:1;min-width:0;border-radius:12px;border:1px solid rgba(246,242,234,.16);background:rgba(246,242,234,.05);color:var(--tx);padding:3px 6px;
+  /* 4 layouts do not fit side by side at 13 px: the row swipes like the pieces rail, each card as wide as its text (at least) */
+  .fz-cards{display:flex;gap:6px;height:60px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}.fz-cards::-webkit-scrollbar{display:none}
+  #ui .fz-pre{flex:1 0 auto;scroll-snap-align:start;border-radius:12px;border:1px solid rgba(246,242,234,.16);background:rgba(246,242,234,.05);color:var(--tx);padding:3px 6px;
    display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;line-height:1.2}
   #ui .fz-pre.on{border:2px solid var(--gold);background:rgba(200,146,90,.16)}
   .fz-pre b{font-size:14px;font-weight:700}.fz-pre span{font-size:13px;color:var(--tx2);white-space:nowrap}
@@ -149,7 +137,7 @@ export function createFurnish(opts) {
       </div>
       <div class="fz-body">
         <div class="fz-rail"></div>
-        <div class="fz-lay"><div class="fz-cards"></div><div class="fz-note">With the 1.85 m bed, no layout fits every piece with free wardrobe doors.</div></div>
+        <div class="fz-lay"><div class="fz-cards"></div><div class="fz-note">Only the Otis wardrobe (53 cm deep) fits beside the 1.85 m bed with the couch and free doors.</div></div>
       </div>
       <div class="fz-act">
         <button data-a="rot" style="flex:1.15">${ICON.rot}<span>Rotate</span></button>
@@ -174,6 +162,7 @@ export function createFurnish(opts) {
   function sizeText(it) {
     const c = cat(it), s = c.size; if (!s) return '';
     if (it.asset === 'lamp') return '32 × 32 cm';
+    if (it.asset === 'sandsberg') return '67 × 67 cm table';   // the set's footprint (with the chairs) shows as the plan gaps
     if (s.d < 0.1) return Math.round(s.w * 100) + ' cm wide';
     return Math.round(s.w * 100) + ' × ' + Math.round(s.d * 100) + ' cm';
   }
@@ -199,6 +188,7 @@ export function createFurnish(opts) {
     if (drag && drag.res && !drag.res.ok) return { text: 'Cannot go here: ' + (drag.res.reason === 'overlap' ? 'it overlaps the ' + nameOf(drag.res.by) : WHY[drag.res.reason] || 'blocked'), cls: 'bad' };
     if (sel) {
       const sw = swingsNow().by[sel.id];
+      if (sw && sw.slide) return { text: `${label(sel)}: sliding doors ${sw.pct}% free`, cls: 'ok' };
       if (sw) return { text: `${label(sel)}: doors ${sw.pct}% free`, cls: sw.pct >= 100 ? 'ok' : 'bad' };
       return { text: `${label(sel)} · ${sizeText(sel)}`, cls: '' };
     }
@@ -255,7 +245,17 @@ export function createFurnish(opts) {
     g.font = `${weight} ${size}px Inter,system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 3; g.fillStyle = color; g.fillText(str, x, y); g.shadowBlur = 0;
   }
+  // sliding doors: no arc, a thin green line along the front (the track), with a tick at each end and where the two leaves meet
+  function drawTrack(sw, strong) {
+    const [a, b] = w2s(...sw.track[0]), [c, d] = w2s(...sw.track[1]), len = Math.hypot(c - a, d - b) || 1;
+    const nx = -(d - b) / len * 3.5, ny = (c - a) / len * 3.5;
+    g.save(); g.strokeStyle = `rgba(143,191,138,${strong ? 0.95 : 0.7})`; g.lineWidth = strong ? 2 : 1.5; g.lineCap = 'round'; g.beginPath();
+    g.moveTo(a, b); g.lineTo(c, d);
+    for (const k of [0, 0.5, 1]) { const x = a + (c - a) * k, y = b + (d - b) * k; g.moveTo(x - nx, y - ny); g.lineTo(x + nx, y + ny); }
+    g.stroke(); g.restore();
+  }
   function drawSwing(sw, strong) {
+    if (sw.slide) return;   // drawn by drawTrack, over the piece
     for (const d of sw.doors) {
       const [hx, hy] = w2s(d.hinge[0], d.hinge[1]), R = d.r * S, a1 = d.a0 + d.da, am = d.a0 + d.da * (d.free / P.USE_DEG), neg = d.da < 0;
       const wedge = (from, to, fill, line) => {
@@ -330,6 +330,7 @@ export function createFurnish(opts) {
     items.filter(it => def(it).flat).forEach(piece);
     Object.entries(sw.by).forEach(([id, s]) => drawSwing(s, !sel || sel.id === id));
     items.filter(it => !def(it).flat).forEach(piece);
+    Object.entries(sw.by).forEach(([id, s]) => { if (s.slide) drawTrack(s, !sel || sel.id === id); });
     if (sel && sel.enabled && !anim) drawGaps(sel);
     if (drag && drag.res && !drag.res.ok) { // red ghost under the finger: it cannot go there
       wrects(drag.it, drag.cur.x, drag.cur.z, drag.cur.rot).forEach(r => rectPath(r, 'rgba(229,88,75,.35)', '#FF5A4A', 2.4, 4));
@@ -348,7 +349,7 @@ export function createFurnish(opts) {
   // ---------- library and layouts (dock)
   function buildRail() {
     const rows = ORDER.map(id => layout.find(o => o.id === id)).filter(Boolean), keep = rail.scrollLeft;   // keep the scroll spot when a tap rebuilds the rail
-    rail.innerHTML = rows.map(it => `<button class="fz-card${it.enabled ? ' on' : ''}${it === sel ? ' sel' : ''}" data-id="${it.id}" aria-label="${label(it)}, ${it.enabled ? 'placed, tap to remove' : 'not placed, tap to add'}">
+    rail.innerHTML = rows.map(it => `<button class="fz-card${it.enabled ? ' on' : ''}${it === sel ? ' sel' : ''}${label(it).length > 12 ? ' two' : ''}" data-id="${it.id}" aria-label="${label(it)}, ${it.enabled ? 'placed, tap to remove' : 'not placed, tap to add'}">
       ${ICON[GLYPH[it.asset]] || ''}<b>${label(it)}</b><small>${sizeText(it).replace(' × ', '×')}</small><em>${it.enabled ? 'Remove' : '+ Add'}</em></button>`).join('');
     rail.scrollLeft = keep;
     $('[data-tab=pieces]').textContent = `Pieces · ${live().length} of ${rows.length}`;
@@ -363,8 +364,9 @@ export function createFurnish(opts) {
     }));
   }
   function buildCards() {
-    const now = sigRows(layout);
+    const now = sigRows(layout), keep = cards.scrollLeft;   // keep the scroll spot when a tap rebuilds the row
     cards.innerHTML = presetStats().map(s => `<button class="fz-pre${s.sig === now ? ' on' : ''}" data-p="${s.p.id}"><b>${s.p.name}</b><span>Doors ${s.doors}% free</span><span>${s.couch ? 'couch on' : 'couch off'}</span></button>`).join('');
+    cards.scrollLeft = keep;
   }
   function refreshUI() {
     buildRail(); buildCards();

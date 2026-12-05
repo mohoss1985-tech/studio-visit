@@ -125,7 +125,7 @@ export function updateDoorLimits(pieces, obstacles) {
     if (!asset || (asset.group && !asset.group.visible)) continue;
     const out = [];
     for (const [name, op] of Object.entries(asset.openers || {})) {
-      if (!op || !op.door || !op.setLimit) continue;
+      if (!op || op.slide || !op.door || !op.setLimit) continue;   // sliding doors (BERGSBO, Otis) never swing: always free
       const pose = doorPose(op.door);
       const r = maxSwing(pose, op.maxDeg, obstacles, [id, op.door.own].filter(Boolean));
       op.hitDeg = r.hitDeg; op.blockedBy = r.blockedBy; op.setLimit(r.maxDeg);
@@ -140,7 +140,7 @@ export function updateDoorLimits(pieces, obstacles) {
  * piece: 'Wardrobe C2' / 'Front door'; blocker: 'Bed', 'Wall', 'Wardrobe C1'...
  */
 export function blockedLine(op, piece, blocker) {
-  if (!op || !op.door || !op.blockedBy || op.limitDeg >= 80) return '';
+  if (!op || op.slide || !op.door || !op.blockedBy || op.limitDeg >= 80) return '';   // a sliding door is never blocked
   const d = Math.round(op.limitDeg);
   const who = /^[A-Z][a-z]+ [A-Z0-9]+$/.test(blocker) ? blocker : 'The ' + blocker.charAt(0).toLowerCase() + blocker.slice(1);
   const head = /door$/i.test(piece) ? piece : piece + ': the door';

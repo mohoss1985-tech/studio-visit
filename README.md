@@ -47,7 +47,7 @@ Walk into the studio before moving in. You see it at eye height, at its real siz
 | **See the spacing** | Tap **Top view**: the room from above, with the gap in cm between each piece. Tap the floor to go back down there | Same |
 | **Zoom in / out** | Pinch with two fingers | Mouse wheel, or `+` `-` `0` |
 | See what something is | Point the small dot at it: a name tag shows its name and size | Same |
-| Open doors, wardrobes, the fridge, kitchen cabinets, the window | Tap a glowing dot: that door opens, and stops where the bed or a wall would stop it | Click the glowing dots |
+| Open doors, wardrobes, the fridge, kitchen cabinets, the window | Tap a glowing dot: that door opens, and stops where the bed or a wall would stop it. Sliding doors slide aside | Click the glowing dots |
 
 There is one mode: the tour is a guide you can follow, pause or leave at any time, and it always resumes from the stop you were at.
 
@@ -55,19 +55,25 @@ The small plan in the bottom bar shows where you are and which way you face.
 
 ## Furnish: rearrange the room
 
-Press **Furnish** to see the room from above and rearrange it like a planner.
+Press **Furnish** (the gold-outlined button in the bottom bar), or **Rearrange the furniture** on the first screen, to see the room from above and rearrange it like a planner.
 
 - **Move:** tap a piece, then drag it. Put a wardrobe or the TV against any wall and it turns by itself: back to the wall, doors facing the room.
 - **Rotate:** tap the round arrow on the selected piece, the **Rotate** button, or twist with two fingers. A turn that does not fit is skipped, so a wardrobe can flip in place.
 - **Only real places:** a piece turns red where it cannot go, for example inside a wall, on the kitchen or in front of a door. When you let go, it snaps to the nearest spot that fits.
 - **Door swings:** the wardrobe doors are drawn as arcs, green where they can open and red where something is in the way, with a "% doors free" figure.
 - **Gaps in cm:** while you move a piece, you see its distance to the nearest wall or piece.
-- **Pieces:** all 10 pieces are listed: couch, bed, wardrobes C1 and C2, TV, bedside chest, side table, rug, plant and floor lamp. Tap one to add it, or tap it again to remove it.
-- **Layouts:** three ready-made layouts: Original, Doors open and Wardrobe wall, each with its "doors free" score.
+- **Pieces:** 15 pieces are listed. Tap one to add it, or tap it again to remove it.
+  - In the flat today: couch, bed, wardrobes C1 and C2, TV.
+  - Extras: bedside chest, side table, rug, plant, floor lamp.
+  - Furniture to try, at the sizes on the shop pages:
+    - sliding wardrobes: BERGSBO 200 × 236 and 150 × 201 (IKEA PAX, 66 cm deep), Otis 192 × 53 × 200
+    - SANDSBERG table and 2 chairs (67 × 67 table)
+    - MULIG clothes rack (99 × 46 × 152)
+- **Layouts:** four ready-made layouts: Original, Doors open, Wardrobe wall and Otis wardrobe, each with its "doors free" score.
 - **Undo and Redo,** then **Share** to send your layout as a link.
 - **Walk this layout:** you go back to the entrance and walk through what you arranged.
 
-With the 1.85 m bed, no layout fits every piece with fully free wardrobe doors. Furnish shows the trade-offs.
+With the 1.85 m bed in a 2.5 m room, only a shallow wardrobe fits beside it: the Otis (53 cm deep) leaves 12 cm and keeps the couch and fully free doors. A 66 cm PAX with sliding doors misses by 1 cm. Furnish shows the trade-offs.
 
 ## As is / Styled
 

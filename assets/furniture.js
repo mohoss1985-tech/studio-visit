@@ -212,6 +212,29 @@ function hingedWardrobe(M, o) {
   return a;
 }
 
+/** chrome hanging rail between inL and inR at height yR, with n hangers and clothes (thin in x, wide in z).
+ *  opt.rail false: hangers and clothes only (the piece has its own rail); opt.maxLen caps the garment length (shelves below). */
+function hangingRail(mg, m, rand, inL, inR, yR, zc, n, opt = {}) {
+  const inW = inR - inL, maxLen = opt.maxLen || Infinity;
+  if (opt.rail !== false) {
+    mg.cyl(m.chrome, 0.0125, 0.0125, inW, (inL + inR) / 2, yR, zc, 0, 0, Math.PI / 2, 12);
+    mg.bx(m.chrome, inL, inL + 0.02, yR - 0.02, yR + 0.02, zc - 0.02, zc + 0.02, 0.003);
+    mg.bx(m.chrome, inR - 0.02, inR, yR - 0.02, yR + 0.02, zc - 0.02, zc + 0.02, 0.003);
+  }
+  const span = inW - 0.1;
+  for (let i = 0; i < n; i++) {
+    const x = inL + 0.05 + (i + 0.5) * span / n + (rand() - 0.5) * 0.01;
+    const col = std(CLOTHES[i % CLOTHES.length], 0.95);
+    const longCoat = i % 4 === 1, len = Math.min(maxLen, longCoat ? 0.95 : 0.55 + rand() * 0.2), wid = 0.40 + rand() * 0.05;
+    const yTopCloth = yR - 0.1;
+    mg.push(col, rbGeo(0.036 + rand() * 0.012, len, wid, 0.016, 1), x, yTopCloth - len / 2, zc, 0, 0, 0);
+    mg.cyl(m.chrome, 0.0018, 0.0018, 0.04, x, yR - 0.005, zc, 0, 0, 0, 5);
+    mg.bx(m.chrome, x - 0.002, x + 0.002, yR - 0.085, yR - 0.075, zc - wid / 2 + 0.03, zc + wid / 2 - 0.03, 0.001, 1);
+    mg.push(m.chrome, new THREE.CylinderGeometry(0.002, 0.002, 0.2, 4), x, yR - 0.044, zc - 0.1, 0.5, 0, 0);
+    mg.push(m.chrome, new THREE.CylinderGeometry(0.002, 0.002, 0.2, 4), x, yR - 0.044, zc + 0.1, -0.5, 0, 0);
+  }
+}
+
 function folded(mg, rand, x, y, z, w, dpt, n, palette = CLOTHES) {
   let yy = y;
   for (let i = 0; i < n; i++) {
@@ -235,24 +258,8 @@ export function makeWardrobePAX(M, opts = {}) {
       const yTop = yT - 0.28, yBot = yB + 0.36;
       mg.bx(body, inL, inR, yTop - 0.016, yTop, zBack, zFront - 0.012, 0.002);
       mg.bx(body, inL, inR, yBot - 0.016, yBot, zBack, zFront - 0.012, 0.002);
-      // rail
-      const yR = yTop - 0.075;
-      mg.cyl(m.chrome, 0.0125, 0.0125, inW, 0, yR, zc, 0, 0, Math.PI / 2, 12);
-      mg.bx(m.chrome, inL, inL + 0.02, yR - 0.02, yR + 0.02, zc - 0.02, zc + 0.02, 0.003);
-      mg.bx(m.chrome, inR - 0.02, inR, yR - 0.02, yR + 0.02, zc - 0.02, zc + 0.02, 0.003);
-      // hangers + clothes, thin in x, wide in z
-      const n = 9, span = inW - 0.1;
-      for (let i = 0; i < n; i++) {
-        const x = inL + 0.05 + (i + 0.5) * span / n + (rand() - 0.5) * 0.01;
-        const col = std(CLOTHES[i % CLOTHES.length], 0.95);
-        const longCoat = i % 4 === 1, len = longCoat ? 0.95 : 0.55 + rand() * 0.2, wid = 0.40 + rand() * 0.05;
-        const yTopCloth = yR - 0.1;
-        mg.push(col, rbGeo(0.036 + rand() * 0.012, len, wid, 0.016, 1), x, yTopCloth - len / 2, zc, 0, 0, 0);
-        mg.cyl(m.chrome, 0.0018, 0.0018, 0.04, x, yR - 0.005, zc, 0, 0, 0, 5);
-        mg.bx(m.chrome, x - 0.002, x + 0.002, yR - 0.085, yR - 0.075, zc - wid / 2 + 0.03, zc + wid / 2 - 0.03, 0.001, 1);
-        mg.push(m.chrome, new THREE.CylinderGeometry(0.002, 0.002, 0.2, 4), x, yR - 0.044, zc - 0.1, 0.5, 0, 0);
-        mg.push(m.chrome, new THREE.CylinderGeometry(0.002, 0.002, 0.2, 4), x, yR - 0.044, zc + 0.1, -0.5, 0, 0);
-      }
+      // rail, hangers + clothes
+      hangingRail(mg, m, rand, inL, inR, yTop - 0.075, zc, 9);
       // bottom area: folded stacks on the bottom shelf, boxes at floor
       folded(mg, rand, inL + 0.2, yBot, zc - 0.03, 0.30, 0.38, 5);
       folded(mg, rand, inR - 0.2, yBot, zc - 0.03, 0.30, 0.38, 4);
@@ -293,6 +300,149 @@ export function makeWardrobePLATSA(M, opts = {}) {
           mg.push(std('#C9C0AE', 0.9), rbGeo(0.28, 0.2, 0.3, 0.015, 2), inR - 0.2, y + 0.1, zz);
         }
       });
+    },
+  });
+}
+
+/* ------------------------------------------------------------------ 2b · sliding-door wardrobes (BERGSBO, Otis) */
+export const SLIDE_SHIFT = 0.022;       // m: the front leaf runs this far ahead of the back one (two parallel tracks)
+/**
+ * Two sliding leaves on two tracks: leaf 0 on the back track (left), leaf 1 on the front track (right). make(dm, i, leaf) draws
+ * leaf i centred on its own x 0 / z 0 (into dm, or as extra meshes of `leaf`). A tap slides that one leaf `travel` sideways (soft close: ease-out, 0.7 s): the back
+ * leaf passes behind the other, the front one in front of it. Openers 'left' / 'right' carry op.slide and no op.door,
+ * so engine/doors.js never clamps them and a tap never shows a "blocked" line: sliding doors are always free.
+ */
+function slidingPair(a, { xs, tracks, travel, label, make }) {
+  const leaves = [0, 1].map((i) => {
+    const leaf = new THREE.Group(); leaf.name = 'slidingDoor'; leaf.position.set(xs[i], 0, tracks[i]); a.group.add(leaf);
+    const dm = new Merger(); make(dm, i, leaf); dm.build(leaf, 'door');
+    return leaf;
+  });
+  const ops = leaves.map((leaf, i) => {
+    const x0 = leaf.position.x, dir = i === 0 ? 1 : -1;
+    const o = makeOpener((e) => { leaf.position.x = x0 + dir * travel * e; }, 0.7); o.slide = true; return o;
+  });
+  a.openers = { left: ops[0], right: ops[1] };
+  // a tap on either leaf: if one leaf is open (parked on the other), slide it back; else open the tapped leaf.
+  // So the second tap on the stack closes it again, and the two leaves never end up swapped. One leaf moves per tap.
+  const tap = (i) => ({
+    slide: true, get isOpen() { return ops[i].isOpen; },
+    toggle() { const o = ops.find((q) => q.isOpen); if (o) o.close(); else ops[i].open(); },
+  });
+  a.interactive = [
+    { object: leaves[0], label: label + ' (left door)', opener: tap(0) },
+    { object: leaves[1], label: label + ' (right door)', opener: tap(1) },
+  ];
+  return a;
+}
+
+// IKEA PAX + BERGSBO, from IKEA's BERGSBO pages: system width x height (200 x 236, 150 x 201), white, fits PAX, no knobs or
+// handles, soft-closing rails, square design. NOT on the page, so named here to change easily: the total depth.
+export const BERGSBO_DEPTH = 0.66;      // m: PAX frame 58 cm + the sliding-door track in front of it
+export const PAX_FRAME_DEPTH = 0.58;    // m: the PAX carcass behind the doors
+const _panel = new Map();
+/** white matte leaf whose face shows a square inner panel `fw` in from the edges, drawn as a faint groove (mipmapped: no shimmer) */
+function panelMat(lw, lh, fw) {
+  const k = [lw, lh, fw].map((v) => v.toFixed(3)).join('|'); if (_panel.has(k)) return _panel.get(k);
+  const tex = canvasTex(256, 512, (c, W, H) => {
+    c.fillStyle = '#EAE8E3'; c.fillRect(0, 0, W, H);
+    const fx = W * fw / lw, fy = H * fw / lh;
+    c.strokeStyle = 'rgba(70,62,52,.16)'; c.lineWidth = 2; c.strokeRect(fx, fy, W - 2 * fx, H - 2 * fy);                  // groove shadow
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2; c.strokeRect(fx + 1.8, fy + 1.8, W - 2 * fx - 3.6, H - 2 * fy - 3.6);   // lit lip
+  });
+  const mat = new THREE.MeshStandardMaterial({ color: tex ? 0xffffff : 0xeae8e3, map: tex, roughness: 0.85, metalness: 0 });
+  _panel.set(k, mat); return mat;
+}
+/** PAX carcass of two equal frames (w/2 each) behind a pair of BERGSBO sliding doors (w/2 each, flat, square panel look). */
+export function makeWardrobeBERGSBO(M, opts = {}) {
+  const { w = 2.0, h = 2.36, d = BERGSBO_DEPTH, label = 'Sliding wardrobe', seed = 13 } = opts;
+  const m = mats(M), body = m.whiteLaminate, rand = mulberry(seed);
+  const group = new THREE.Group(); group.name = 'WardrobeBERGSBO';
+  const t = 0.016, plinthH = 0.06, zBack = -d / 2, zCF = zBack + PAX_FRAME_DEPTH;   // carcass front; tracks fill zCF..d/2
+  const mg = new Merger();
+  // carcass: outer sides, a double side where the two frames meet, top, bottom and back of each frame
+  for (const [x1, x2] of [[-w / 2, -w / 2 + t], [-t, 0], [0, t], [w / 2 - t, w / 2]]) mg.bx(body, x1, x2, 0, h, zBack, zCF, 0.002);
+  const yB = plinthH + t, yT = h - t;
+  for (const s of [-1, 1]) {
+    const inL = s < 0 ? -w / 2 + t : t, inR = s < 0 ? -t : w / 2 - t, zc = (zBack + 0.004 + zCF) / 2;
+    mg.bx(body, inL, inR, yT, h, zBack, zCF, 0.002);                      // top
+    mg.bx(body, inL, inR, plinthH, yB, zBack, zCF, 0.002);                // bottom
+    mg.bx(body, inL, inR, yB, yT, zBack, zBack + 0.004, 0.0005, 1);      // back
+    // inside: one shelf and a hanging rail (what you see when a door slides away)
+    const yShelf = yT - 0.3;
+    mg.bx(body, inL, inR, yShelf - 0.016, yShelf, zBack + 0.004, zCF - 0.012, 0.002);
+    hangingRail(mg, m, rand, inL, inR, yShelf - 0.075, zc, Math.max(4, Math.round((inR - inL) / 0.11)));
+    if (s < 0) folded(mg, rand, (inL + inR) / 2, yShelf, zc, 0.3, 0.36, 4);
+    else mg.push(std('#D8D1C4', 0.9), rbGeo(0.3, 0.17, 0.36, 0.01, 2), (inL + inR) / 2, yShelf + 0.085, zc);
+  }
+  mg.bx(m.rubberBlack, -w / 2 + t, w / 2 - t, 0, plinthH, zBack + 0.03, zCF - 0.035, 0.002);   // recessed plinth reads as shadow
+  // thin top and bottom rails across the full width, in front of the carcass (1 mm off it: no shared faces)
+  const railT = 0.04, railB = 0.022;
+  mg.bx(body, -w / 2, w / 2, h - railT, h, zCF + 0.001, d / 2, 0.002);
+  mg.bx(body, -w / 2, w / 2, 0, railB, zCF + 0.001, d / 2, 0.002);
+  mg.build(group, 'carcass');
+
+  // two flat leaves of w/2, no handles; the square panel is a faint groove in the leaf's texture (a 3 mm relief only aliased)
+  const lt = 0.018, lw = w / 2, y0 = railB + 0.003, y1 = h - railT - 0.003, fw = 0.05;
+  const zFront = d / 2 - 0.012 - lt / 2;
+  const a = baseAsset(group, { w, d, h }, [{ x1: -w / 2, z1: -d / 2, x2: w / 2, z2: d / 2 }]);
+  return slidingPair(a, {
+    xs: [-w / 4, w / 4], tracks: [zFront - SLIDE_SHIFT, zFront], travel: lw, label,
+    make(dm) { dm.bx(panelMat(lw, y1 - y0, fw), -lw / 2, lw / 2, y0, y1, -lt / 2, lt / 2, 0.002, 1); },
+  });
+}
+
+// Home Centre Otis 2-door large sliding wardrobe (SKU 167025178), from the product page: 192 x 53 x 200 cm, high-gloss white
+// (UV paint), 2 sliding doors (soft close), 2 hanging rails, 5 shelves, no mirror. From the photo: a slim top cornice that
+// overhangs a little at the front and sides, a low recessed plinth, flat glossy doors with a thin vertical aluminium pull
+// profile, a thin bottom track. NOT on the page, so named here:
+export const OTIS_CORNICE = 0.035;      // m, cornice thickness
+export const OTIS_OVERHANG = 0.01;      // m, the cornice stands out this far at the front and the sides
+export const OTIS_PLINTH = 0.06;        // m, recessed plinth height
+export const OTIS_LEAF_OVERLAP = 0.022; // m, the two leaves overlap this much in the middle when closed
+/** Otis: carcass under a cornice, two glossy leaves running between the side panels, each with an aluminium pull on its outer edge. */
+export function makeWardrobeOTIS(M, opts = {}) {
+  const { w = 1.92, d = 0.53, h = 2.0, label = 'Sliding wardrobe Otis', seed = 17 } = opts;
+  const m = mats(M), gloss = m.whiteGloss, rand = mulberry(seed);
+  const alu = std('#C4C7CB', 0.32, { metalness: 0.85 });
+  const group = new THREE.Group(); group.name = 'WardrobeOTIS';
+  const t = 0.018, o = OTIS_OVERHANG, yC = h - OTIS_CORNICE, P = OTIS_PLINTH, lt = 0.018;
+  const xs = w / 2 - o, xi = xs - t, zBack = -d / 2, zDoor = d / 2 - o;           // side outer / inner faces; front of the doors
+  const zF = zDoor - lt / 2, tracks = [zF - SLIDE_SHIFT, zF], zCF = tracks[0] - lt / 2 - 0.006;   // carcass front, behind the back leaf
+  const mg = new Merger();
+  mg.bx(gloss, -w / 2, w / 2, yC, h, -d / 2, d / 2, 0.004, 2);                                  // cornice
+  for (const sx of [-1, 1]) mg.bx(gloss, Math.min(sx * xs, sx * xi), Math.max(sx * xs, sx * xi), 0, yC, zBack, zDoor, 0.002);   // sides to the floor
+  mg.bx(gloss, -xi, xi, P, P + t, zBack, zCF, 0.002);                                            // bottom
+  mg.bx(gloss, -xi, xi, yC - t, yC, zBack, zCF, 0.002);                                          // top
+  mg.bx(gloss, -xi, xi, P + t, yC - t, zBack, zBack + 0.006, 0.0005, 1);                          // back
+  mg.bx(gloss, -xi, xi, 0, P, zDoor - 0.045, zDoor - 0.03, 0.002);                               // recessed plinth
+  mg.bx(gloss, -t / 2, t / 2, P + t, yC - t, zBack + 0.006, zCF, 0.002);                          // centre divider
+  mg.bx(alu, -xi, xi, P, P + 0.012, zCF + 0.001, zDoor, 0.001, 1);                                // thin bottom track
+  mg.bx(gloss, -xi, xi, yC - 0.03, yC, zCF + 0.001, zDoor, 0.001, 1);                             // top track, under the cornice
+  // inside: left = top shelf + rail with long clothes; right = top shelf + rail with short clothes + 3 shelves (2 rails, 5 shelves)
+  const zc = (zBack + 0.006 + zCF) / 2, dep = zCF - zBack - 0.006, yTop = yC - t - 0.3;
+  for (const s of [-1, 1]) {
+    const inL = s < 0 ? -xi : t / 2, inR = s < 0 ? -t / 2 : xi;
+    mg.bx(gloss, inL, inR, yTop - 0.016, yTop, zBack + 0.006, zCF - 0.01, 0.002);
+    hangingRail(mg, m, rand, inL, inR, yTop - 0.075, zc, 8, s > 0 ? { maxLen: 0.58 } : {});
+    if (s < 0) { folded(mg, rand, (inL + inR) / 2, yTop, zc, 0.3, Math.min(0.36, dep - 0.05), 4); continue; }
+    for (const y of [0.86, 0.58, 0.3]) {   // the short clothes end at 0.89: only the two lower shelves carry folded stacks
+      mg.bx(gloss, inL, inR, y - 0.016, y, zBack + 0.006, zCF - 0.01, 0.002);
+      if (y < 0.8) folded(mg, rand, (inL + inR) / 2 - 0.2, y, zc, 0.3, Math.min(0.34, dep - 0.06), 3 + Math.floor(rand() * 3));
+    }
+    mg.push(std('#D8D1C4', 0.9), rbGeo(0.32, 0.16, Math.min(0.36, dep - 0.05), 0.01, 2), (inL + inR) / 2 + 0.18, yTop + 0.08, zc);
+  }
+  mg.build(group, 'carcass');
+
+  // leaves between the side panels, overlapping in the middle; a slide of `travel` parks one exactly behind / in front of the other
+  const lw = xi + OTIS_LEAF_OVERLAP / 2 - 0.001, travel = 2 * xi - 0.002 - lw, y0 = P + 0.015, y1 = yC - 0.033;
+  const a = baseAsset(group, { w, d, h }, [{ x1: -w / 2, z1: -d / 2, x2: w / 2, z2: d / 2 }]);
+  return slidingPair(a, {
+    xs: [-xi + 0.001 + lw / 2, xi - 0.001 - lw / 2], tracks, travel, label,
+    make(dm, i) {
+      dm.bx(gloss, -lw / 2, lw / 2, y0, y1, -lt / 2, lt / 2, 0.002, 1);                         // flat glossy panel
+      const e = i === 0 ? -lw / 2 + 0.0005 : lw / 2 - 0.0165;                                  // pull on the outer edge
+      dm.bx(alu, e, e + 0.016, y0, y1, lt / 2 - 0.001, lt / 2 + 0.0025, 0.001, 1);
     },
   });
 }
@@ -549,6 +699,118 @@ export function makeTableBURVIK(M, opts = {}) {
   mg.build(group, 'table');
   const e = 0.17;
   return baseAsset(group, { w: 2 * r, d: 2 * r, h }, [{ x1: -e, z1: -e, x2: e, z2: e }]);
+}
+
+/* ------------------------------------------------------------------ 6b · SANDSBERG table and 2 chairs */
+// From IKEA's page: table 67 x 67 x 75 (black melamine top on a black steel underframe 67 x 67 x 73, 4 slim legs, plastic feet),
+// chairs 39 x 47 x 77, stackable, powder-coated steel frame, perforated polypropylene seat and back. Whole chair white.
+// NOT on the page, so named here: the seat height, and how far the chairs are pushed in.
+export const SANDSBERG_SEAT_H = 0.45;   // m, chair seat height
+export const SANDSBERG_TUCK = 0.15;     // m, the seat front sits this far under the table top
+const _perf = new Map();
+/** white polypropylene with a grid of small holes, drawn as dark dots (mipmapped, so no shimmer from far away) */
+function perforated(cols, rows) {
+  const k = cols + 'x' + rows; if (_perf.has(k)) return _perf.get(k);
+  const p = 16, tex = canvasTex((cols + 2) * p, (rows + 2) * p, (c, W, H) => {
+    c.fillStyle = '#EDEBE6'; c.fillRect(0, 0, W, H); c.fillStyle = '#9A978F';
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { c.beginPath(); c.arc(p * 1.5 + i * p, p * 1.5 + j * p, 3.4, 0, 7); c.fill(); }
+  });
+  const mat = new THREE.MeshStandardMaterial({ color: tex ? 0xffffff : 0xedebe6, map: tex, roughness: 0.55, metalness: 0 });
+  _perf.set(k, mat); return mat;
+}
+/** one stackable chair as [material, geometry] parts in chair space: seat centred on x, the sitter faces +z, floor at y 0 */
+function sandsbergChair(m, { w, d, h, seat }) {
+  const parts = [], frame = m.whiteLaminate, r = 0.0095;
+  const box = (mat, x1, x2, y1, y2, z1, z2, rr = 0.003, seg = 2) => {
+    const g = rbGeo(x2 - x1, y2 - y1, z2 - z1, rr, seg); g.translate((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2); parts.push([mat, g]);
+  };
+  const tube = (a, b, rad = r, seg = 10) => {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), v = B.clone().sub(A);
+    const g = new THREE.CylinderGeometry(rad, rad, v.length(), seg);
+    g.applyMatrix4(new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()), one));
+    parts.push([frame, g]);
+  };
+  const sT = 0.014, under = seat - sT, xf = w / 2 - 0.025, zf = d / 2 - 0.03;
+  // rear legs lean back and carry the backrest: from the floor up to the top of the chair (overall depth d)
+  const zb = -d / 2 + 0.07, zt = -d / 2 + r + 0.003, yt = h - 0.005, zAt = y => zb + (zt - zb) * (y / yt);
+  for (const s of [-1, 1]) {
+    tube([s * xf, 0, zf], [s * xf, under, zf]);                       // front leg, up to the shell
+    tube([s * xf, 0, zb], [s * (xf + 0.003), yt, zt]);                  // rear leg + back post
+    tube([s * xf, under - 0.008, zf], [s * xf, under - 0.008, zAt(under - 0.008)], 0.006, 8);   // seat side rail
+  }
+  tube([-xf, under - 0.008, zf], [xf, under - 0.008, zf], 0.006, 8);    // seat front rail
+  // seat shell (14 x 15 holes) and the backrest (14 x 6), both perforated
+  box(perforated(14, 15), -w / 2, w / 2, under, seat, zAt(under) + r + 0.004, d / 2 - 0.005, 0.01, 3);
+  const bh = 0.19, by = h - 0.006 - bh / 2, tilt = Math.atan2(zb - zt, yt), bz = zAt(by) + r + 0.007;
+  const bg = rbGeo(w - 0.02, bh, 0.012, 0.006, 2);
+  bg.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(0, by, bz), new THREE.Quaternion().setFromEuler(new THREE.Euler(-tilt, 0, 0)), one));
+  parts.push([perforated(14, 6), bg]);
+  return parts;
+}
+export function makeTableSetSANDSBERG(M, opts = {}) {
+  const { top = 0.67, h = 0.75, topT = 0.02, chair = { w: 0.39, d: 0.47, h: 0.77 }, seat = SANDSBERG_SEAT_H, tuck = SANDSBERG_TUCK } = opts;
+  const m = mats(M);
+  const group = new THREE.Group(); group.name = 'TableSetSANDSBERG';
+  const mg = new Merger();
+  const e = top / 2, yU = h - topT, li = 0.004, lw = 0.025, foot = 0.006;   // yU: underside of the top = top of the 73 cm underframe
+  mg.bx(m.blackMatte, -e, e, yU, h, -e, e, 0.003, 2);                          // 67 x 67 black melamine top
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {                         // 4 slim square steel legs on plastic feet
+    const xo = sx * (e - li), xi = sx * (e - li - lw), zo = sz * (e - li), zi = sz * (e - li - lw);
+    mg.bx(m.blackMetal, Math.min(xo, xi), Math.max(xo, xi), foot, yU, Math.min(zo, zi), Math.max(zo, zi), 0.002, 1);
+    mg.bx(m.rubberBlack, Math.min(xo, xi) + 0.001, Math.max(xo, xi) - 0.001, 0, foot, Math.min(zo, zi) + 0.001, Math.max(zo, zi) - 0.001, 0.001, 1);
+  }
+  const ai = e - li - 0.003, at = 0.015, ah = 0.04, xin = e - li - lw;          // apron, 3 mm inside the legs' faces
+  for (const s of [-1, 1]) {
+    mg.bx(m.blackMetal, -xin, xin, yU - ah, yU, Math.min(s * ai, s * (ai - at)), Math.max(s * ai, s * (ai - at)), 0.001, 1);
+    mg.bx(m.blackMetal, Math.min(s * ai, s * (ai - at)), Math.max(s * ai, s * (ai - at)), yU - ah, yU, -xin, xin, 0.001, 1);
+  }
+  // two chairs on opposite sides, facing the table, pushed in: seat front `tuck` under the top edge
+  const zc = e - tuck + chair.d / 2, parts = sandsbergChair(m, { ...chair, seat });
+  for (const s of [-1, 1]) {
+    const T = new THREE.Matrix4().compose(new THREE.Vector3(0, 0, s * zc), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, s > 0 ? Math.PI : 0, 0)), one);
+    for (const [mat, g] of parts) mg.push(mat, g.clone().applyMatrix4(T));
+  }
+  mg.build(group, 'tableSet');
+  const D = zc + chair.d / 2, cw = chair.w / 2;                                 // D = 0.655: the set is 67 x 131 cm
+  return baseAsset(group, { w: top, d: 2 * D, h: Math.max(h, chair.h) }, [
+    { x1: -e, z1: -e, x2: e, z2: e }, { x1: -cw, z1: e, x2: cw, z2: D }, { x1: -cw, z1: -D, x2: cw, z2: -e },
+  ]);
+}
+
+/* ------------------------------------------------------------------ 6c · MULIG clothes rack */
+// From IKEA's page (601.794.34): 99 x 46 x 152 cm, max load 20 kg, white powder-coated steel, polypropylene tube caps, plastic feet.
+// NOT on the page (the frame shape), so named here: two end frames on 46 cm floor feet, a top rail, a low two-bar shelf.
+export const MULIG_TUBE = 0.01;         // m, tube radius (about 2 cm white tubes)
+export const MULIG_SHELF_Y = 0.2;       // m, height of the low two-bar shelf
+export const MULIG_SHELF_Z = 0.12;      // m, the two shelf bars sit this far in front of / behind the uprights
+export function makeRackMULIG(M, opts = {}) {
+  const { w = 0.99, d = 0.46, h = 1.52, r = MULIG_TUBE, yS = MULIG_SHELF_Y, zs = MULIG_SHELF_Z, clothes = 5 } = opts;
+  const m = mats(M), frame = m.whiteLaminate, cap = std('#DCDAD5', 0.6), rand = mulberry(23);
+  const group = new THREE.Group(); group.name = 'RackMULIG';
+  const mg = new Merger(), up = new THREE.Vector3(0, 1, 0);
+  const tube = (a, b, mat = frame, rad = r) => {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), v = B.clone().sub(A);
+    const g = new THREE.CylinderGeometry(rad, rad, v.length(), 12);
+    g.applyMatrix4(new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, v.normalize()), one));
+    mg.push(mat, g);
+  };
+  const xe = w / 2 - r, feet = 0.012, yF = feet + r, yR = h - r, zf = d / 2 - 0.012;   // uprights at the ends; foot tube on 1.2 cm feet
+  for (const s of [-1, 1]) {
+    const x = s * xe;
+    tube([x, yF, -zf], [x, yF, zf]);                                             // floor foot, 46 cm with its caps
+    for (const z of [-1, 1]) {
+      tube([x, yF, z * zf], [x, yF, z * (d / 2)], cap, r + 0.0012);              // polypropylene tube caps
+      mg.cyl(cap, 0.011, 0.012, feet, x, feet / 2, z * (zf - 0.04), 0, 0, 0, 12); // plastic feet
+    }
+    tube([x, yF, 0], [x, yR, 0]);                                                // upright
+    mg.push(frame, new THREE.SphereGeometry(r, 12, 8), x, yR, 0);               // rounded top corner
+    tube([x, yS, -zs], [x, yS, zs]);                                             // shelf cross bar
+  }
+  tube([-xe, yR, 0], [xe, yR, 0]);                                               // hanging rail, top at 152 cm
+  for (const z of [-zs, zs]) tube([-xe, yS, z], [xe, yS, z]);                    // the low shelf: two bars
+  hangingRail(mg, m, rand, -xe + r, xe - r, yR, 0, clothes, { rail: false });    // a few clothes on hangers
+  mg.build(group, 'rack');
+  return baseAsset(group, { w, d, h }, [{ x1: -w / 2, z1: -d / 2, x2: w / 2, z2: d / 2 }]);
 }
 
 /* ------------------------------------------------------------------ 7 · rugs */

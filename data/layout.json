@@ -18,6 +18,42 @@
   "optional": true
  },
  {
+  "id": "slide200",
+  "asset": "bergsbo200",
+  "x": 2.17,
+  "z": 1.035,
+  "rot": 270,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "slide150",
+  "asset": "bergsbo150",
+  "x": 2.17,
+  "z": 1.035,
+  "rot": 270,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "otis",
+  "asset": "otis",
+  "x": 2.235,
+  "z": 0.96,
+  "rot": 270,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "mulig",
+  "asset": "mulig",
+  "x": 3.1,
+  "z": 2.3,
+  "rot": 0,
+  "enabled": false,
+  "optional": true
+ },
+ {
   "id": "bed",
   "asset": "bed",
   "x": 0.925,
@@ -59,6 +95,15 @@
   "x": 2.45,
   "z": 3.0,
   "rot": 0,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "dining",
+  "asset": "sandsberg",
+  "x": 1.39,
+  "z": 2.42,
+  "rot": 90,
   "enabled": false,
   "optional": true
  },
