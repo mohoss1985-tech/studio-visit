@@ -65,7 +65,13 @@ export const CSS = `
 #ui:not([data-mode=visit]) .aim,#ui:not([data-mode=visit]) .tip{opacity:0}
 /* modes: intro | visit | furnish. Arrows only once the guide has a stop */
 #ui:not([data-mode=visit]) .nb,#ui[data-guide=off] .nb{display:none}
-#ui[data-mode=intro] .b-play,#ui[data-mode=intro] .b-styled,#ui[data-mode=intro] .b-furnish{display:none}
+#ui[data-mode=intro] .b-play,#ui[data-mode=intro] .b-styled,#ui[data-mode=intro] .b-furnish,#ui[data-mode=intro] .b-top{display:none}
+/* visit has 4 buttons: size them to their content so labels are never cut at 393 px */
+#ui[data-mode=visit] .bar button{flex:1 1 auto;padding:0 5px;gap:5px}
+#ui[data-mode=visit] .bar button svg{width:19px;height:19px}
+@media (max-width:420px){#ui[data-mode=visit] .bar button{font-size:14px}}
+/* top view: the aim dot and name tag belong to first person */
+#ui[data-top] .aim,#ui[data-top] .tip{opacity:0}
 #ui:not([data-mode=intro]) .b-start,#ui:not([data-mode=intro]) .b-free{display:none}
 #ui[data-mode=furnish] .dock{display:none}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
@@ -83,6 +89,7 @@ const I = {
   furnish: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 11h7v9.5M14 3.5v4.5h6.5"/></svg>',
   prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  top: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 7.5V5.8M12 18.2v-1.7M7.5 12H5.8M18.2 12h-1.7" stroke-linecap="round"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
 };
 export const ICONS = I;
@@ -90,7 +97,7 @@ export const ICONS = I;
 const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 
 /**
- * handlers: {onStart(i), onExplore, onPlay, onPrev, onNext, onStep(i), onStyled(bool), onFurnish, onLang(lang)}
+ * handlers: {onStart(i), onExplore, onPlay, onPrev, onNext, onStep(i), onStyled(bool), onFurnish, onTop, onLang(lang)}
  *   onStart(i): the intro's start button (i = 0) or a step tapped in the intro (i = that stop).
  * Returns {setGuide, setMode, toast, setStyled, setPlan, setPose, setTip, showFallback, mode, lang, root}
  */
@@ -115,6 +122,7 @@ export function createOverlay(h = {}) {
       <button data-act="play" class="b-play"><i></i><span></span></button>
       <button data-act="styled" class="b-styled"><i>${I.styled}</i><span></span></button>
       <button data-act="furnish" class="b-furnish"><i>${I.furnish}</i><span></span></button>
+      <button data-act="top" class="b-top" aria-pressed="false"><i>${I.top}</i><span data-k="bar.top"></span></button>
     </nav>
   </div>`;
   const $ = s => root.querySelector(s);
@@ -217,6 +225,7 @@ export function createOverlay(h = {}) {
     else if (a === 'next') h.onNext && h.onNext();
     else if (a === 'styled') { api.setStyled(!styled); h.onStyled && h.onStyled(styled); api.toast(t(styled ? 'toast.styledOn' : 'toast.styledOff')); }
     else if (a === 'furnish') h.onFurnish && h.onFurnish();
+    else if (a === 'top') h.onTop && h.onTop();
     else if (a === 'lang') toggleLang();
   });
   onLang(l => { refresh(); h.onLang && h.onLang(l); });
@@ -270,6 +279,8 @@ export function createOverlay(h = {}) {
       toastRaw = str; renderInfo();
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastRaw = null; renderInfo(); }, ms);
     },
+    /** top view on/off: lights the dock button and hides the aim dot and name tag */
+    setTop(on) { $('.b-top').classList.toggle('on', !!on); $('.b-top').setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) root.dataset.top = ''; else delete root.dataset.top; },
     setStyled(on) { styled = !!on; refresh(); },
     /** plan: {w, d, rects:[{x1,z1,x2,z2}], doors:[{x1,z1,x2,z2}]} in metres. */
     setPlan(p) { plan = { w: p.w ?? 2.5, d: p.d ?? 4.2, rects: p.rects || [], doors: p.doors || [] }; drawMap(); },

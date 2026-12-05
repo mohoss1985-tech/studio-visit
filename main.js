@@ -6,6 +6,7 @@ import { addLighting } from './engine/lighting.js';
 import { createCollider } from './engine/collide.js';
 import { createControls } from './engine/controls.js';
 import { createInteractor } from './engine/interact.js';
+import { updateDoorLimits, blockedLine } from './engine/doors.js';
 import { contactShadow } from './engine/fx.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import * as F from './assets/furniture.js';
@@ -13,11 +14,12 @@ import { buildRoom, worldFootprint } from './room/buildRoom.js';
 import { createOverlay } from './ui/overlay.js';
 import { createTour, loadStops } from './ui/tour.js';
 import { createFurnish, restoreLayout } from './ui/furnish.js';
+import { createTopView } from './ui/topview.js';
 
 const getJSON = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
 // couch: back against the south wall (rot 180), so chaise 'right' puts the chaise along the west wall (Mo's plan)
 const FACT = {
-  pax: M => F.makeWardrobePAX(M), platsa: M => F.makeWardrobePLATSA(M), bed: M => F.makeBedMALM(M),
+  pax: M => F.makeWardrobePAX(M), platsa: M => F.makeWardrobePLATSA(M), bed: M => F.makeBedMALM(M, { w: 1.85, mattress: [1.8, 2.0] }),
   sofa: M => F.makeSofaFRIHETEN(M, { chaise: 'right' }), chest: M => F.makeChestMALM2(M), table: M => F.makeTableBURVIK(M),
   rug: M => F.makeRug(M, { kind: 'fur', w: 1.0, l: 1.5 }), tv: M => F.makeTV55(M, { wall: true, y: 1.2, w: 0.96, h: 0.56 }),
   plant: M => F.makePlant(M, { h: 0.9 }), lamp: M => F.makeFloorLamp(M),
@@ -31,7 +33,7 @@ const NO_COLLIDE = new Set(['rug', 'tv', 'plant', 'lamp']);
 // name tag shown when you look at a piece (sizes are Mo's own numbers)
 const TIPS = {
   pax: { name: 'Wardrobe C2', detail: 'IKEA PAX · 100 × 58 cm, 2 doors' }, platsa: { name: 'Wardrobe C1', detail: 'IKEA PLATSA · 120 × 42 cm, lower' },
-  bed: { name: 'Bed', detail: 'Queen 160 × 200, white frame' }, sofa: { name: 'L couch', detail: 'IKEA FRIHETEN · 230 × 151 cm' },
+  bed: { name: 'Bed', detail: '180 × 200 mattress, 185 cm white frame' }, sofa: { name: 'L couch', detail: 'IKEA FRIHETEN · 230 × 151 cm' },
   tv: { name: 'TV', detail: '43 inch · 96 cm wide' }, chest: { name: 'Bedside chest', detail: 'IKEA MALM · 40 × 48 cm' },
   table: { name: 'Side table', detail: 'IKEA BURVIK · Ø 38 cm' }, rug: { name: 'Rug', detail: '100 × 150 cm' },
   plant: { name: 'Plant' }, lamp: { name: 'Floor lamp' },
@@ -84,12 +86,25 @@ async function boot() {
 
   // interaction: everything with an opener glows and opens on tap
   const interactor = createInteractor({ camera, dom: renderer.domElement, scene });
-  const register = (list, openers) => (list || []).forEach(i => {
+  // a tap opens or closes that one door; a door that stops below 80° says what is in its way (dock info row)
+  const BLOCKERS = { wall: { en: 'Wall', ar: 'الجدار' }, kitchen: { en: 'Kitchen units', ar: 'المطبخ' } };
+  const nameOf = id => { const it = layout.find(o => o.id === id), L = it ? LABELS[it.asset] : BLOCKERS[id]; return L ? L[overlay.lang] || L.en : String(id); };
+  const register = (list, openers, piece) => (list || []).forEach(i => {
     const op = typeof i.opener === 'string' ? openers && openers[i.opener] : i.opener;
-    if (i.object) interactor.add(i.object, { label: i.label, onTap: () => op && op.toggle && op.toggle() });
+    if (i.object) interactor.add(i.object, { label: i.label, onTap: () => {
+      if (!op || !op.toggle) return;
+      op.toggle();
+      const msg = op.isOpen && blockedLine(op, piece ? nameOf(piece) : i.label, nameOf(op.blockedBy), overlay.lang);
+      if (msg) overlay.toast(msg, 3600);
+    } });
   });
-  Object.values(objs).forEach(a => register(a.interactive, a.openers));
+  Object.entries(objs).forEach(([id, a]) => register(a.interactive, a.openers, id));
   register(room.interactive, room.openers);
+  // hinged doors stop 2° short of whatever stands in their swing; recomputed whenever the layout changes
+  // (results on each piece as asset.doorLimits, room doors and kitchen on room.doorLimits)
+  const refreshDoors = () => updateDoorLimits([...Object.entries(objs).map(([id, asset]) => ({ id, asset })), { id: 'room', asset: room }],
+    [...room.rects.filter(r => r.id !== 'blocked'), ...furnRects().map(r => ({ ...r, h: objs[r.id].size.h }))]);
+  refreshDoors();
 
   const controls = createControls({ camera, dom: renderer.domElement, collider, eye: 1.65, interactor });
   controls.setPose(room.anchors.entrance);
@@ -97,13 +112,13 @@ async function boot() {
 
   // overlay + guide: one "visit" mode, the tour autoplays on top of free exploring
   // (tour.json uses yaw 0 = -z; controls use yaw 0 = +z, so add PI)
-  let tour, furnish;
+  let tour, furnish, topv;
   const overlay = createOverlay({
     onStart: i => { controls.setZoom(1); tour.start(i || 0); },   // from the intro only: the one place zoom resets
-    onExplore: () => {}, onPlay: () => tour.toggle(),
-    onPrev: () => tour.prev(), onNext: () => tour.next(), onStep: i => tour.goTo(i),
-    onStyled: on => { styled = !!on; light.setMode(styled ? 'styled' : 'real'); layout.forEach(apply); collider.set([...room.rects, ...furnRects()]); R.renderer.shadowMap.needsUpdate = true; },
-    onFurnish: () => { tour.pause(true); furnish.enter(); }, onLang: () => {},
+    onExplore: () => {}, onPlay: () => { topv.off(true); tour.toggle(); },   // any guide button first leaves the top view
+    onPrev: () => { topv.off(true); tour.prev(); }, onNext: () => { topv.off(true); tour.next(); }, onStep: i => { topv.off(true); tour.goTo(i); },
+    onStyled: on => { styled = !!on; light.setMode(styled ? 'styled' : 'real'); layout.forEach(apply); collider.set([...room.rects, ...furnRects()]); refreshDoors(); R.renderer.shadowMap.needsUpdate = true; },
+    onFurnish: () => { topv.off(true); tour.pause(true); furnish.enter(); }, onTop: () => topv.toggle(), onLang: () => {},
   });
   const stops = rawStops.map(s => ({ ...s, yaw: s.yaw + Math.PI, then: s.then ? { ...s.then, yaw: s.then.yaw + Math.PI } : undefined }));
   const openerByName = n => {
@@ -117,6 +132,11 @@ async function boot() {
   controls.on('user-move', () => tour.onUserInput('move'));
   const planInfo = () => ({ w: 5.0, d: 5.0, rects: [...room.fixed.filter(r => r.id !== 'wall'), ...furnRects()], doors: room.doorZones });
   overlay.setPlan(planInfo());
+  // top view: rise above the main room, show the gaps between pieces (footprints + wall rects), tap the floor to drop down
+  topv = createTopView({
+    R, camera, controls, room, bounds: ROOM, furnRects, collider, tour, overlay,
+    onFloor: (x, z) => plan.floors.some(f => x >= f.r[0] && x <= f.r[2] && z >= f.r[1] && z <= f.r[3]),
+  });
 
   furnish = createFurnish({
     renderer: R, scene, camera, layout, catalog, collider, room: ROOM, fixed: room.fixed, doors: room.doorZones,
@@ -124,7 +144,7 @@ async function boot() {
     onCamera: c => R.setCamera(c), toast: s => overlay.toast(s),
     onEnter: () => { controls.enabled = false; overlay.setMode('furnish'); },
     onExit: () => { controls.enabled = true; overlay.setMode('visit'); },
-    onChange: lay => { lay.forEach(apply); Object.values(objs).forEach(a => boxes.delete(a.group)); collider.set([...room.rects, ...furnRects()]); overlay.setPlan(planInfo()); R.renderer.shadowMap.needsUpdate = true; },
+    onChange: lay => { lay.forEach(apply); Object.values(objs).forEach(a => boxes.delete(a.group)); collider.set([...room.rects, ...furnRects()]); refreshDoors(); overlay.setPlan(planInfo()); R.renderer.shadowMap.needsUpdate = true; },
   });
 
   // shadows: solid opaque surfaces cast, every lit surface receives
@@ -194,7 +214,7 @@ async function boot() {
     const m = e.data; if (!m || m.studio !== 'debug' || window.parent === window) return;   // only when embedded for testing
     if (m.pose) { tour.pause(true); controls.setPose({ x: +m.pose.x, z: +m.pose.z, yaw: +m.pose.yaw + Math.PI, pitch: +m.pose.pitch || 0 }); }
     if ('ui' in m) { const u = document.getElementById('ui'); if (u) u.style.visibility = m.ui ? '' : 'hidden'; }
-    if (m.styled !== undefined) { styled = !!m.styled; light.setMode(styled ? 'styled' : 'real'); layout.forEach(apply); R.renderer.shadowMap.needsUpdate = true; }
+    if (m.styled !== undefined) { styled = !!m.styled; light.setMode(styled ? 'styled' : 'real'); layout.forEach(apply); refreshDoors(); R.renderer.shadowMap.needsUpdate = true; }
     if (m.open) { const o = openerByName(m.open); o && o.toggle && o.toggle(); }
     const gl = R.renderer, i = gl.info.render;
     e.source && e.source.postMessage({ studio: 'stats', calls: i.calls, tris: i.triangles, fps: R.quality.fps, pr: R.quality.pixelRatio, shadows: gl.shadowMap.enabled,

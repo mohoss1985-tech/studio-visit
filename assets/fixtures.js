@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { swingOpener } from '../engine/doors.js';
 
-const TEX = 1.2;                       // texture covers 120 cm
+const TEX = 1.2;                      // texture covers 120 cm
 const ease = (t) => 1 - Math.pow(1 - t, 3);   // easeOutCubic, 0.6 s
 
 // ---------- helpers ----------
@@ -105,8 +106,8 @@ function hinged(parent, { w, h, t, mat, x, y, z, hinge = 'left', deg = 100, extr
   if (extra) extra(b, s, w, h, t);
   b.finish();
   parent.add(piv);
-  const rad = THREE.MathUtils.degToRad(deg);
-  const op = opener((e) => { piv.rotation.y = -s * rad * e; });
+  // pivot on the hinge edge of the front face; stops short of anything in its swing (engine/doors.js)
+  const op = swingOpener({ piv, sign: -s, x0: s > 0 ? 0 : -w, x1: s > 0 ? w : 0, y0: 0, y1: h, z0: -t, z1: 0 }, { maxDeg: deg });
   return { piv, op };
 }
 
@@ -341,7 +342,7 @@ function washer(M, w) {
   bowl.rotation.x = Math.PI / 2; bowl.position.set(R + 0.01, 0, 0.002); piv.add(bowl);
   g.add(piv);
   g.userData.piv = piv;
-  g.userData.op = opener((e) => { piv.rotation.y = -THREE.MathUtils.degToRad(105) * e; });
+  g.userData.op = swingOpener({ piv, sign: -1, x0: 0, x1: 2 * R + 0.034, y0: -R - 0.03, y1: R + 0.03, z0: -0.03, z1: 0.03 }, { maxDeg: 105 });
   g.userData.op.label = 'Washing machine';
   return g;
 }
@@ -380,7 +381,7 @@ function fridge(M, A, w, depth, zf, zc, H, steel, W, WH, BM, GL, hingeOpt) {
   d.finish();
   group.add(piv);
   piv.userData.hinge = s;
-  const op = opener((e) => { piv.rotation.y = -s * THREE.MathUtils.degToRad(110) * e; });
+  const op = swingOpener({ piv, sign: -s, x0: s > 0 ? 0 : -dw, x1: s > 0 ? dw : 0, y0: 0, y1: dh, z0: -dt, z1: 0 }, { maxDeg: 110 });
   return { group, piv, op };
 }
 
@@ -413,9 +414,12 @@ export function makeDoorWalnut(M, opts = {}) {
   // leaf
   const lw = w - 0.008, lh = h - 0.006, lt = 0.04;
   const s = swing === 'left' ? 1 : -1;
+  // pivot on the hinge line at the leaf's face on the swing side (+z), like real butt hinges: open at 90° the
+  // leaf stands inside the opening instead of cutting into the jamb. Leaf parts are built centred on its thickness.
   const piv = new THREE.Group();
-  piv.position.set(-s * lw / 2 - s * 0.002, 0.003, 0);
-  const b = new B(piv);
+  piv.position.set(-s * lw / 2 - s * 0.002, 0.003, lt / 2);
+  const leaf = new THREE.Group(); leaf.position.z = -lt / 2; piv.add(leaf);
+  const b = new B(leaf);
   b.box(lw, lh, lt, W, s * lw / 2, lh / 2, 0, { r: 0.003, seg: 2, grain: true });
   // hinges (3), black matte
   [0.25, lh / 2, lh - 0.25].forEach((y) => b.cyl(0.009, 0.1, BM, 0, y, lt / 2 - 0.003, { seg: 8 }));
@@ -433,11 +437,13 @@ export function makeDoorWalnut(M, opts = {}) {
   const wrap = new THREE.Mesh(new THREE.PlaneGeometry(lw + 0.003, lh), wrapMat);
   wrap.position.set(s * lw / 2, lh / 2, lt / 2 + 0.002);
   wrap.visible = !!opts.wrap;
-  piv.add(wrap);
+  leaf.add(wrap);
   A.setWrap = (v) => { wrap.visible = !!v; };
   A.wrap = !!opts.wrap;
-  const rad = THREE.MathUtils.degToRad(openDeg);
-  const op = opener((e) => { piv.rotation.y = -s * rad * e; });
+  // the levers (3.1 cm proud of each face, at 1 m) count too: past 90° the room-side one would hit the wall first
+  const knobs = [];
+  for (const kz of [0.031, -lt - 0.031]) for (const kx of [hx - s * 0.11, hx - s * 0.05, hx + s * 0.01]) knobs.push({ x: kx, y: 1.0, z: kz });
+  const op = swingOpener({ piv, sign: -s, x0: s > 0 ? 0 : -lw, x1: s > 0 ? lw : 0, y0: 0, y1: lh, z0: -lt, z1: 0, knobs }, { maxDeg: openDeg });
   register(A, 'door', 'Door', piv, op);
   piv.userData.opener = 'door';
   return A;

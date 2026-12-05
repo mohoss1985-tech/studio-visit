@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { swingOpener } from '../engine/doors.js';
 
 /* ------------------------------------------------------------------ materials */
 const FALLBACK = {
@@ -141,7 +142,7 @@ function axis(a, b, step, dense = []) { // 1D sample list, denser inside the `de
 function baseAsset(group, size, footprint) {
   return { group, size, footprint, openers: {}, interactive: [] };
 }
-const DOOR_OPEN = 110 * Math.PI / 180;
+const DOOR_OPEN_DEG = 100;   // wardrobe doors swing up to 100° when nothing is in the way
 
 /* ------------------------------------------------------------------ hinged wardrobe (shared) */
 function hingedWardrobe(M, o) {
@@ -166,14 +167,14 @@ function hingedWardrobe(M, o) {
   o.interior(ctx);
   mg.build(group, 'carcass');
 
-  // doors
+  // doors: hinge on each outer edge at the front face; the leaf sits just behind it and swings out to +z
   const dw = (w - 0.002) / 2 - gap / 2, dh = y1 - (y0 + 0.003);
-  const zd = d / 2 - dt / 2;
-  const doors = [];
+  const doors = [], specs = [];
   const hand = o.handle || 'bar';
   for (const side of [-1, 1]) { // -1 left, +1 right
     const piv = new THREE.Group();
-    piv.position.set(side * (w / 2 - 0.001), 0, zd);
+    piv.position.set(side * (w / 2 - 0.001), 0, d / 2);
+    const leaf = new THREE.Group(); leaf.position.z = -dt / 2; piv.add(leaf);   // leaf parts below are centred on its thickness
     const dm = new Merger();
     const x0 = side < 0 ? 0 : -dw, x1 = side < 0 ? dw : 0;
     dm.bx(doorM, x0, x1, y0 + 0.003, y1, -dt / 2, dt / 2, 0.003, 2);
@@ -195,11 +196,12 @@ function hingedWardrobe(M, o) {
       dm.cyl(m.chrome, 0.0065, 0.0065, 0.04, side * -0.0, hy, -dt / 2 - 0.002, 0, 0, 0, 8);
       dm.bx(m.chrome, Math.min(0, side * -0.03), Math.max(0, side * -0.03), hy - 0.02, hy + 0.02, -dt / 2 - 0.004, -dt / 2, 0.001, 1);
     }
-    dm.build(piv, 'door');
+    dm.build(leaf, 'door');
     group.add(piv); doors.push(piv);
+    // left leaf spans +x from its hinge and opens with a negative turn, the right one mirrors it
+    specs.push({ piv, sign: side, x0: side < 0 ? 0 : -dw, x1: side < 0 ? dw : 0, y0: y0 + 0.003, y1, z0: -dt, z1: 0 });
   }
-  const mkDoor = (piv, side) => makeOpener((e) => { piv.rotation.y = -side * DOOR_OPEN * e; });
-  const oL = mkDoor(doors[0], -1), oR = mkDoor(doors[1], 1);
+  const oL = swingOpener(specs[0], { maxDeg: DOOR_OPEN_DEG }), oR = swingOpener(specs[1], { maxDeg: DOOR_OPEN_DEG });
   const a = baseAsset(group, { w, d, h }, [{ x1: -w / 2, z1: -d / 2, x2: w / 2, z2: d / 2 }]);
   a.openers = { left: oL, right: oR, both: combine(oL, oR) };
   a.interactive = [
@@ -319,9 +321,12 @@ export function makeBedMALM(M, opts = {}) {
   mg.push(m.sheetWhite, rbGeo(mW, mT, mL, 0.045, 4), 0, mY0 + mT / 2, mzc);
   mg.build(group, 'frame');
 
-  // soft bedding
+  // soft bedding. The drape is 11.5 cm wide at most and ends 2 cm past the frame, so a mattress nearly as
+  // wide as the frame (180 on 185) does not hang its duvet into the wall or a wardrobe next to the bed.
   const hx = mW / 2, hzF = mz0 + mL;
-  const sx = axis(-hx - 0.12, hx + 0.12, 0.075, [[-hx - 0.12, -hx + 0.06, 0.012], [hx - 0.06, hx + 0.12, 0.012]]);
+  const kx = Math.max(0.3, Math.min(1, (w / 2 - hx + 0.02) / 0.115)), kz = Math.max(0.3, Math.min(1, (zF - hzF + 0.02) / 0.115));
+  const ox = 0.12 * kx, oz = 0.115 * kz, fx = Math.min(0.012, 0.012 * kx * 1.5);
+  const sx = axis(-hx - ox, hx + ox, 0.075, [[-hx - ox, -hx + 0.06, fx], [hx - 0.06, hx + ox, fx]]);
   const prof = [[0.12, top + 0.045], [0.0, top + 0.02], [-0.04, 0.43], [-0.065, 0.405], [-0.085, 0.4], [-0.1, 0.33], [-0.115, 0.25]];
   const profile = (s) => {
     if (s >= prof[0][0]) return prof[0][1];
@@ -331,8 +336,9 @@ export function makeBedMALM(M, opts = {}) {
     }
     return prof[prof.length - 1][1];
   };
-  const ds = (x, z) => Math.min(hx - Math.abs(x), hzF - z);
-  const zd0 = -0.45, zsd = axis(zd0, hzF + 0.115, 0.075, [[hzF - 0.06, hzF + 0.115, 0.012], [zd0, zd0 + 0.1, 0.02]]);
+  const dk = (v, k) => (v < 0 ? v / k : v);   // outside the mattress: stretch the distance so the drape fits
+  const ds = (x, z) => Math.min(dk(hx - Math.abs(x), kx), dk(hzF - z, kz));
+  const zd0 = -0.45, zsd = axis(zd0, hzF + oz, 0.075, [[hzF - 0.06, hzF + oz, fx], [zd0, zd0 + 0.1, 0.02]]);
   const fold = (x, z) => {
     const inner = sstep(0.0, 0.12, ds(x, z)) * sstep(zd0, zd0 + 0.1, z) ;
     return inner * (0.011 * Math.sin(x * 8.5 + z * 3.1) + 0.008 * Math.sin(z * 10.5 - x * 4.2 + 1.3) + 0.006 * Math.sin(x * 19 + 2 * z));
@@ -347,7 +353,7 @@ export function makeBedMALM(M, opts = {}) {
   const duvetM = m.sheetWhite.clone(); duvetM.side = THREE.DoubleSide;
   if (duvetM.color) duvetM.color.set('#F4F2ED');
   const duvet = new THREE.Mesh(heightfield(sx, zsd, duvetY), duvetM); duvet.name = 'duvet'; group.add(duvet);
-  const throwZ0 = 0.5, zst = axis(throwZ0, hzF + 0.115, 0.07, [[hzF - 0.06, hzF + 0.115, 0.012], [throwZ0, throwZ0 + 0.08, 0.02]]);
+  const throwZ0 = 0.5, zst = axis(throwZ0, hzF + oz, 0.07, [[hzF - 0.06, hzF + oz, fx], [throwZ0, throwZ0 + 0.08, 0.02]]);
   const throwM = std('#8D9095', 1, { side: THREE.DoubleSide });
   const throwY = (x, z) => {
     const s = ds(x, z);
@@ -369,7 +375,7 @@ export function makeBedMALM(M, opts = {}) {
     }
     g.computeVertexNormals();
     const pm = new THREE.Mesh(g, pillowM); pm.name = 'pillow';
-    pm.position.set(sxn * 0.4, top + 0.07, mz0 + 0.3); pm.rotation.set(0.2, sxn * 0.04, 0); group.add(pm);
+    pm.position.set(sxn * mW / 4, top + 0.07, mz0 + 0.3); pm.rotation.set(0.2, sxn * 0.04, 0); group.add(pm);
   }
   const a = baseAsset(group, { w, d: l, h: headH }, [{ x1: -w / 2, z1: -l / 2, x2: w / 2, z2: l / 2 }]);
   return a;

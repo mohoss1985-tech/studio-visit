@@ -42,11 +42,12 @@ Walk into the studio before moving in. You see it at eye height, at its real siz
 | **Guided tour** (9 stops, a caption at each) | Tap **Start the visit**, or **▶ Play tour** | Same |
 | Pause or continue the tour | **⏸ Pause** / **▶ Play tour** | Same |
 | Jump to any stop | Tap a step in the **steps bar**, or **‹ ›** | Same |
-| Look around | Drag with your right thumb. The tour keeps going and waits for you | Drag with the mouse |
-| Walk | Drag with your left thumb, or tap the floor. The tour pauses on its stop | `W` `A` `S` `D` or the arrow keys |
+| Look around | Drag anywhere. The tour keeps going and waits for you | Drag with the mouse |
+| Walk | Tap the floor where you want to go. The tour pauses on its stop | Click the floor, or `W` `A` `S` `D` / arrows |
+| **See the spacing** | Tap **Top view**: the room from above, with the gap in cm between each piece. Tap the floor to go back down there | Same |
 | **Zoom in / out** | Pinch with two fingers | Mouse wheel, or `+` `-` `0` |
 | See what something is | Point the small dot at it: a name tag shows its name and size | Same |
-| Open doors, wardrobes, kitchen cabinets, the window | Tap the glowing dots | Click the glowing dots |
+| Open doors, wardrobes, the fridge, kitchen cabinets, the window | Tap a glowing dot: that door opens, and stops where the bed or a wall would stop it | Click the glowing dots |
 
 There is one mode: the tour is a guide you can follow, pause or leave at any time, and it always resumes from the stop you were at.
 

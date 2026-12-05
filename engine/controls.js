@@ -1,4 +1,6 @@
 // Engine A · first-person controls, touch first.
+// Touch is Matterport-style: drag anywhere to look, tap the floor to walk, tap a glowing dot to open, pinch to zoom.
+// No joystick: it fought with look and tap on a phone. Desktop adds WASD / arrows.
 // Yaw convention: yaw 0 looks toward +z (down the long wall). Forward = (sin yaw, cos yaw).
 // Positive yaw turns toward +x (a left turn when looking along +z). Pitch + is up. Radians.
 import * as THREE from 'three';
@@ -8,7 +10,7 @@ const WALK = 1.1, SPRINT = 1.7, RADIUS = 0.22;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const wrap = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 
-export function createControls({ camera, dom, collider, eye = 1.65, interactor = null, joystick = true }) {
+export function createControls({ camera, dom, collider, eye = 1.65, interactor = null }) {
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pose = { x: 1.25, z: 0.5, yaw: 0, pitch: 0 };
   const handlers = {};
@@ -18,7 +20,6 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
 
   // ---------- state
   const keys = new Set();
-  let joy = null;            // {id, ox, oy, dx, dy}
   let looks = new Map();     // pointerId -> {x,y,sx,sy,t,moved}
   let walk = null;           // {tx,tz,d0,travelled,speed,resolve,stall}
   let look = null;           // {y0,p0,y1,p1,t,dur,resolve}
@@ -36,23 +37,21 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
   const ld = { x: 0, z: 0 };
   let vel = 0, bobPhase = 0, bobAmt = 0, lastMoveEmit = 0;
 
-  // ---------- joystick visuals (DOM, pointer-events none)
-  let ui = null, knob = null;
-  if (joystick && typeof document !== 'undefined') {
-    ui = document.createElement('div');
-    ui.setAttribute('aria-hidden', 'true');
-    ui.style.cssText = 'position:fixed;left:0;top:0;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;' +
-      'background:rgba(18,16,14,.28);border:1.5px solid rgba(246,242,234,.38);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);' +
-      'pointer-events:none;opacity:0;transition:opacity .18s;z-index:20;touch-action:none;will-change:transform';
-    knob = document.createElement('div');
-    knob.style.cssText = 'position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;' +
-      'background:rgba(246,242,234,.55);box-shadow:0 2px 10px rgba(0,0,0,.25);will-change:transform';
-    ui.appendChild(knob); document.body.appendChild(ui);
-  }
-  const JR = 52;
-  function showJoy(x, y) { if (!ui) return; ui.style.transform = `translate(${x}px,${y}px)`; ui.style.opacity = '1'; knob.style.transform = 'translate(0,0)'; }
-  function moveKnob(dx, dy) { if (knob) knob.style.transform = `translate(${dx}px,${dy}px)`; }
-  function hideJoy() { if (ui) ui.style.opacity = '0'; }
+  // ---------- floor rings (DOM, pointer-events none): one under the finger, one at the walk destination.
+  // Flattened ellipses read as lying on the floor.
+  const mkRing = (w) => {
+    if (typeof document === 'undefined') return null;
+    const d = document.createElement('div'); d.setAttribute('aria-hidden', 'true');
+    d.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${w / 2}px;margin:-${w / 4}px 0 0 -${w / 2}px;border-radius:50%;` +
+      'border:2px solid rgba(246,242,234,.92);background:rgba(200,146,90,.28);box-shadow:0 0 0 1px rgba(0,0,0,.25),0 0 10px rgba(200,146,90,.55);' +
+      'pointer-events:none;opacity:0;transition:opacity .18s;z-index:5;will-change:transform';
+    document.body.appendChild(d); return d;
+  };
+  const fingerRing = mkRing(68), destRing = mkRing(46);
+  const showRing = (el, x, y) => { if (el) { el.style.transform = `translate(${x}px,${y}px)`; el.style.opacity = '1'; } };
+  const hideRing = (el) => { if (el) el.style.opacity = '0'; };
+  let destOn = false, userWalk = false;
+  const rv = new THREE.Vector3();
 
   // ---------- pointer input
   dom.style.touchAction = 'none';
@@ -81,27 +80,19 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     if (!api.enabled) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     try { dom.setPointerCapture(e.pointerId); } catch (_) {}
-    const r = rectOf();
-    const inLeft = (e.clientX - r.left) < r.width * 0.45;
     const isTouch = e.pointerType !== 'mouse';
     if (isTouch) {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const walking = joy && joy.moved && performance.now() - joy.t > 250;
-      if (touches.size === 2 && !walking) {
-        if (joy) { joy = null; hideJoy(); }
-        looks.clear(); userLook();   // a pinch is a look: it may stop a scripted turn, never a walk
+      if (touches.size === 2) {
+        hideRing(fingerRing); looks.clear(); userLook();   // a pinch is a look: it may stop a scripted turn, never a walk
         const [a, b] = [...touches.keys()];
         pinch = { a, b, d0: tdist(), z0: zoom };
         e.preventDefault(); return;
       }
       if (pinch) { ignore.add(e.pointerId); e.preventDefault(); return; }
     }
-    if (isTouch && inLeft && !joy && joystick) {
-      joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, dx: 0, dy: 0, t: performance.now(), sx: e.clientX, sy: e.clientY, moved: false };
-      showJoy(e.clientX, e.clientY);
-    } else {
-      looks.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false });
-    }
+    looks.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false });
+    if (isTouch) showRing(fingerRing, e.clientX, e.clientY);   // a tap here will walk: show where
     e.preventDefault();
   }
   function onMove(e) {
@@ -111,19 +102,12 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
       e.preventDefault(); return;
     }
     if (ignore.has(e.pointerId)) { e.preventDefault(); return; }
-    if (joy && e.pointerId === joy.id) {
-      let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
-      const d = Math.hypot(dx, dy);
-      if (d > 8) { joy.moved = true; userMove(); }   // past the dead zone: the visitor walks
-      if (d > JR) { dx *= JR / d; dy *= JR / d; }
-      joy.dx = dx; joy.dy = dy; moveKnob(dx, dy);
-      e.preventDefault(); return;
-    }
     const l = looks.get(e.pointerId);
     if (!l) return;
     const dx = e.clientX - l.x, dy = e.clientY - l.y;
     l.x = e.clientX; l.y = e.clientY;
     if (!l.moved && Math.hypot(e.clientX - l.sx, e.clientY - l.sy) > 8) l.moved = true;
+    if (l.moved) hideRing(fingerRing);   // it is a drag: a look, not a walk target
     if (l.moved && api.enabled) {
       userLook();   // cancels only a scripted turn: a walk in progress (tour glide, tap-to-walk) carries on
       const k = 0.0042 * api.lookSpeed / zoom;
@@ -134,19 +118,12 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
   }
   function onUp(e) {
     try { dom.releasePointerCapture(e.pointerId); } catch (_) {}
-    touches.delete(e.pointerId);
+    touches.delete(e.pointerId); hideRing(fingerRing);
     if (pinch && (e.pointerId === pinch.a || e.pointerId === pinch.b)) {
       ignore.add(pinch.a === e.pointerId ? pinch.b : pinch.a);   // the other finger lifts later: no tap
       pinch = null; return;
     }
     if (ignore.has(e.pointerId)) { ignore.delete(e.pointerId); return; }
-    if (joy && e.pointerId === joy.id) {
-      const tap = !joy.moved && performance.now() - joy.t < 350;
-      const sx = joy.sx, sy = joy.sy;
-      joy = null; hideJoy();
-      if (tap && e.type === 'pointerup') doTap(sx, sy);
-      return;
-    }
     const l = looks.get(e.pointerId);
     if (!l) return;
     looks.delete(e.pointerId);
@@ -195,8 +172,10 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     camera.updateMatrixWorld();
     ray.setFromCamera(ndc(cx, cy), camera);
     if (ray.ray.intersectPlane(plane, hitV) && hitV.distanceTo(camera.position) < 12) {
+      userWalk = true;   // walkTo() reads it: only the visitor's own walks get a destination ring
       emit('user-move');   // first, so the guide lets go before the integrator starts this walk
       emit('tap-floor', { x: hitV.x, z: hitV.z });
+      userWalk = false;
     }
   }
 
@@ -213,10 +192,6 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     // input vector (strafe, forward)
     let fx = 0, fz = 0, turn = 0, boost = 1;
     if (api.enabled) {
-      if (joy) {
-        let mx = joy.dx / JR, my = joy.dy / JR; const m = Math.hypot(mx, my);
-        if (m > 0.12) { const s = Math.min(1, (m - 0.12) / 0.88); fx = (mx / m) * s; fz = (-my / m) * s; }
-      }
       if (keys.has('KeyW') || keys.has('ArrowUp')) fz += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) fz -= 1;
       if (keys.has('KeyD')) fx += 1;
@@ -261,6 +236,13 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     bobPhase += speed * dt * 5.2;
     camera.position.set(pose.x, eye + Math.sin(bobPhase) * 0.01 * bobAmt, pose.z);
     camera.rotation.set(pose.pitch, pose.yaw + Math.PI, 0);
+    // destination ring: pinned to the floor point, so it slides across the screen as you turn or walk
+    if (walk && walk.ring && destRing) {
+      camera.updateMatrixWorld(); rv.set(walk.tx, 0.02, walk.tz).project(camera);
+      const r = rectOf();
+      if (rv.z < 1) { showRing(destRing, r.left + (rv.x + 1) / 2 * r.width, r.top + (1 - rv.y) / 2 * r.height); destOn = true; }
+      else if (destOn) { hideRing(destRing); destOn = false; }
+    } else if (destOn) { hideRing(destRing); destOn = false; }
     if (moved > 0 || look) {
       const now = performance.now();
       if (now - lastMoveEmit > 100) { lastMoveEmit = now; emit('move', pose); }
@@ -283,7 +265,7 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     cancelAnims();
     if (reduced || opts.snap) { tryMove(x, z); return Promise.resolve(true); }
     return new Promise((resolve) => {
-      walk = { tx: x, tz: z, speed: opts.speed || WALK, t: 0, stall: 0, face: opts.turn || 0, resolve };
+      walk = { ring: userWalk, tx: x, tz: z, speed: opts.speed || WALK, t: 0, stall: 0, face: opts.turn || 0, resolve };
     });
   };
   /** Ease camera to yaw/pitch (radians) over dur seconds, shortest arc. */
@@ -304,7 +286,8 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointermove', onMove);
     dom.removeEventListener('pointerup', onUp); dom.removeEventListener('pointercancel', onUp);
     window.removeEventListener('keydown', kd); window.removeEventListener('keydown', kz); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur);
-    if (ui) ui.remove();
+    if (fingerRing) fingerRing.remove();
+    if (destRing) destRing.remove();
   };
   api.setPose({});
   return api;

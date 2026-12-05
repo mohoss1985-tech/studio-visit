@@ -133,7 +133,8 @@ export function buildRoom(plan, M) {
     const a = place(makeDoorWalnut(M, d), d); group.add(a.group);
     a.group.userData.tip = d.tip || { name: d.id === 'frontDoor' ? 'Front door' : 'Bathroom door', detail: Math.round(d.w * 100) + ' cm wide' };
     if (a.openers.door) { openers[d.id] = a.openers.door; if (d.open) a.openers.door.open(); }
-    (a.interactive || []).forEach(i => interactive.push({ ...i, label: i.label || d.id }));
+    // the opener is stored under the door's id, so the tap entry must use that name too
+    (a.interactive || []).forEach(i => interactive.push({ ...i, opener: i.opener === 'door' ? d.id : i.opener, label: a.group.userData.tip.name || i.label || d.id }));
   }
   // bathroom interior (seen through its door; you can't walk in)
   if (plan.bathroom) { const a = place(makeBathroom(M, plan.bathroom), plan.bathroom); group.add(a.group); a.group.userData.tip = { name: 'Bathroom', detail: 'Walk-in shower at the back, WC on the side' }; }
@@ -143,8 +144,10 @@ export function buildRoom(plan, M) {
     a.group.userData.tip = { name: 'Kitchen', detail: k.length.toFixed(2).replace(/0$/, '') + ' m: fridge, sink, prep space, washer' };
     const fp = worldFootprint(a, k.x, k.z, k.rot || 0);
     fp.forEach(r => { rects.push({ ...r, id: 'kitchen' }); fixed.push({ ...r, id: 'kitchen' }); });
-    Object.entries(a.openers || {}).forEach(([n, o]) => (openers['k_' + n] = o));
-    (a.interactive || []).forEach(i => interactive.push(i));
+    // kitchen openers live under 'k_' + name (k_fridge, k_door1, k_washer...): tap entries use the same names.
+    // Their swing never counts the kitchen's own footprint as an obstacle.
+    Object.entries(a.openers || {}).forEach(([n, o]) => { openers['k_' + n] = o; if (o.door) o.door.own = 'kitchen'; });
+    (a.interactive || []).forEach(i => interactive.push({ ...i, opener: 'k_' + i.opener }));
     const sh = contactShadow(k.length + 0.1, 0.75, 0.3); sh.position.set(k.x, 0.003, k.z); group.add(sh);
   }
   if (plan.ac) { const a = place(makeSplitAC(M, { y: plan.ac.y }), plan.ac); group.add(a.group); a.group.userData.tip = { name: 'Air conditioner', detail: 'Split unit, high on the wall' }; }
