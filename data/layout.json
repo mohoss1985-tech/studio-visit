@@ -77,9 +77,8 @@
   "x": 3.45,
   "z": 4.0,
   "rot": 0,
-  "enabled": true,
-  "optional": true,
-  "styled": true
+  "enabled": false,
+  "optional": true
  },
  {
   "id": "lamp",
@@ -87,8 +86,7 @@
   "x": 2.35,
   "z": 3.95,
   "rot": 0,
-  "enabled": true,
-  "optional": true,
-  "styled": true
+  "enabled": false,
+  "optional": true
  }
 ]

@@ -25,11 +25,10 @@ const FACT = {
   plant: M => F.makePlant(M, { h: 0.9 }), lamp: M => F.makeFloorLamp(M),
 };
 const LABELS = {
-  pax: { en: 'Wardrobe C2', ar: 'خزانة C2' }, platsa: { en: 'Wardrobe C1', ar: 'خزانة C1' }, bed: { en: 'Bed', ar: 'السرير' },
-  sofa: { en: 'Couch', ar: 'الكنبة' }, chest: { en: 'Bedside chest', ar: 'كومودينو' }, table: { en: 'Side table', ar: 'طاولة جانبية' },
-  rug: { en: 'Rug', ar: 'سجادة' }, tv: { en: 'TV 55"', ar: 'تلفزيون ٥٥' }, plant: { en: 'Plant', ar: 'نبتة' }, lamp: { en: 'Floor lamp', ar: 'مصباح أرضي' },
+  pax: { en: 'Wardrobe C2' }, platsa: { en: 'Wardrobe C1' }, bed: { en: 'Bed' }, sofa: { en: 'Couch' }, chest: { en: 'Bedside chest' },
+  table: { en: 'Side table' }, rug: { en: 'Rug' }, tv: { en: 'TV' }, plant: { en: 'Plant' }, lamp: { en: 'Floor lamp' },
 };
-const NO_COLLIDE = new Set(['rug', 'tv', 'plant', 'lamp']);
+const NO_COLLIDE = new Set(['rug', 'tv']);   // flat or wall-hung: you walk over / past them. Plant and lamp are solid now.
 // name tag shown when you look at a piece (sizes are Mo's own numbers)
 const TIPS = {
   pax: { name: 'Wardrobe C2', detail: 'IKEA PAX · 100 × 58 cm, 2 doors' }, platsa: { name: 'Wardrobe C1', detail: 'IKEA PLATSA · 120 × 42 cm, lower' },
@@ -76,18 +75,18 @@ async function boot() {
   }
   const apply = it => {
     const a = objs[it.id]; if (!a) return;
-    a.group.visible = !!it.enabled && (!it.styled || styled);
+    a.group.visible = !!it.enabled;   // Styled changes the light only, never which pieces are there
     a.group.position.set(it.x, 0, it.z); a.group.rotation.y = THREE.MathUtils.degToRad(it.rot || 0);
   };
   layout.forEach(apply);
-  const furnRects = () => layout.filter(o => o.enabled && objs[o.id] && !NO_COLLIDE.has(o.asset) && (!o.styled || styled))
+  const furnRects = () => layout.filter(o => o.enabled && objs[o.id] && !NO_COLLIDE.has(o.asset))
     .flatMap(o => worldFootprint(objs[o.id], o.x, o.z, o.rot || 0).map(r => ({ ...r, id: o.id })));
   const collider = createCollider([...room.rects, ...furnRects()]);
 
   // interaction: everything with an opener glows and opens on tap
   const interactor = createInteractor({ camera, dom: renderer.domElement, scene });
   // a tap opens or closes that one door; a door that stops below 80° says what is in its way (dock info row)
-  const BLOCKERS = { wall: { en: 'Wall', ar: 'الجدار' }, kitchen: { en: 'Kitchen units', ar: 'المطبخ' } };
+  const BLOCKERS = { wall: { en: 'Wall' }, kitchen: { en: 'Kitchen units' } };
   const nameOf = id => { const it = layout.find(o => o.id === id), L = it ? LABELS[it.asset] : BLOCKERS[id]; return L ? L[overlay.lang] || L.en : String(id); };
   const register = (list, openers, piece) => (list || []).forEach(i => {
     const op = typeof i.opener === 'string' ? openers && openers[i.opener] : i.opener;
@@ -117,7 +116,7 @@ async function boot() {
     onStart: i => { controls.setZoom(1); tour.start(i || 0); },   // from the intro only: the one place zoom resets
     onExplore: () => {}, onPlay: () => { topv.off(true); tour.toggle(); },   // any guide button first leaves the top view
     onPrev: () => { topv.off(true); tour.prev(); }, onNext: () => { topv.off(true); tour.next(); }, onStep: i => { topv.off(true); tour.goTo(i); },
-    onStyled: on => { styled = !!on; light.setMode(styled ? 'styled' : 'real'); layout.forEach(apply); collider.set([...room.rects, ...furnRects()]); refreshDoors(); R.renderer.shadowMap.needsUpdate = true; },
+    onStyled: on => { styled = !!on; light.setMode(styled ? 'styled' : 'real'); R.renderer.shadowMap.needsUpdate = true; },
     onFurnish: () => { topv.off(true); tour.pause(true); furnish.enter(); }, onTop: () => topv.toggle(), onLang: () => {},
   });
   const stops = rawStops.map(s => ({ ...s, yaw: s.yaw + Math.PI, then: s.then ? { ...s.then, yaw: s.then.yaw + Math.PI } : undefined }));
@@ -140,10 +139,13 @@ async function boot() {
 
   furnish = createFurnish({
     renderer: R, scene, camera, layout, catalog, collider, room: ROOM, fixed: room.fixed, doors: room.doorZones,
+    floors: plan.floors.map(f => ({ x1: f.r[0], z1: f.r[1], x2: f.r[2], z2: f.r[3] })),   // the real L-shaped floor: hard placement rules read it
     getObject: id => objs[id] && objs[id].group, ceilingHeight: room.ceiling,
     onCamera: c => R.setCamera(c), toast: s => overlay.toast(s),
     onEnter: () => { controls.enabled = false; overlay.setMode('furnish'); },
     onExit: () => { controls.enabled = true; overlay.setMode('visit'); },
+    // "Walk this layout": first person at the entrance, looking into the room, with the new furniture already in the collider
+    onWalk: () => { topv.off(true); tour.pause(true); controls.setPose(room.anchors.entrance); overlay.toast('Walking your layout. Open Furnish to change it.', 3600); },
     onChange: lay => { lay.forEach(apply); Object.values(objs).forEach(a => boxes.delete(a.group)); collider.set([...room.rects, ...furnRects()]); refreshDoors(); overlay.setPlan(planInfo()); R.renderer.shadowMap.needsUpdate = true; },
   });
 
@@ -167,6 +169,7 @@ async function boot() {
   const tagged = o => { for (let p = o; p; p = p.parent) if (p.userData && p.userData.tip) return p; return null; };
   let gazeT = 0, tipObj = null;
   const boxes = new WeakMap();
+  furnish.normalize();   // a shared link or old save with a piece in a wall moves it to the nearest valid spot
   const topOf = o => { let b = boxes.get(o); if (!b) { b = new THREE.Box3().setFromObject(o); boxes.set(o, b); } return b; };
   function updateTip(dt) {
     // tags show whenever you are free to look, tour stop included; hidden while the camera glides between stops
@@ -214,7 +217,7 @@ async function boot() {
     const m = e.data; if (!m || m.studio !== 'debug' || window.parent === window) return;   // only when embedded for testing
     if (m.pose) { tour.pause(true); controls.setPose({ x: +m.pose.x, z: +m.pose.z, yaw: +m.pose.yaw + Math.PI, pitch: +m.pose.pitch || 0 }); }
     if ('ui' in m) { const u = document.getElementById('ui'); if (u) u.style.visibility = m.ui ? '' : 'hidden'; }
-    if (m.styled !== undefined) { styled = !!m.styled; light.setMode(styled ? 'styled' : 'real'); layout.forEach(apply); refreshDoors(); R.renderer.shadowMap.needsUpdate = true; }
+    if (m.styled !== undefined) { styled = !!m.styled; light.setMode(styled ? 'styled' : 'real'); R.renderer.shadowMap.needsUpdate = true; }
     if (m.open) { const o = openerByName(m.open); o && o.toggle && o.toggle(); }
     const gl = R.renderer, i = gl.info.render;
     e.source && e.source.postMessage({ studio: 'stats', calls: i.calls, tris: i.triangles, fps: R.quality.fps, pr: R.quality.pixelRatio, shadows: gl.shadowMap.enabled,
