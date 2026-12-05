@@ -70,20 +70,19 @@ function injectCSS() {
   #ui .fz-ic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(246,242,234,.06)}
   .fz-ic svg{width:22px;height:22px}#ui .fz-ic:active,#ui .fz-tab:active{background:rgba(246,242,234,.18)}
   #ui .fz-ic:disabled{opacity:.3}
-  .fz-body{height:94px;position:relative}
+  .fz-body{height:104px;position:relative}
   .fz-rail,.fz-lay{position:absolute;inset:0}
   .fz-rail{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}.fz-rail::-webkit-scrollbar{display:none}
-  #ui .fz-card{flex:none;width:92px;height:92px;scroll-snap-align:start;border-radius:12px;border:1px dashed rgba(246,242,234,.22);background:transparent;color:var(--tx2);
-   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px 3px;line-height:1.2}
+  #ui .fz-card{flex:none;width:134px;height:100%;scroll-snap-align:start;border-radius:12px;border:1px dashed rgba(246,242,234,.22);background:transparent;color:var(--tx2);
+   display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding:7px 4px 6px;line-height:1.2;text-align:center;font-family:inherit}
   #ui .fz-card.on{border:1px solid rgba(200,146,90,.55);background:rgba(246,242,234,.07);color:var(--tx)}
   #ui .fz-card.sel{border:2px solid var(--gold);background:rgba(200,146,90,.16)}
-  .fz-card svg{width:28px;height:28px;margin-bottom:1px}
-  .fz-card b{font-size:13px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  /* a name too long for one line (Sliding wardrobe 200, Table and 2 chairs, Bedside chest...) takes two lines and a smaller glyph */
-  #ui .fz-card.two{padding-left:0;padding-right:0}.fz-card.two small{font-size:12px;white-space:nowrap}
-  .fz-card.two svg{width:22px;height:22px}.fz-card.two b{font-size:12px;white-space:normal;line-height:1.1;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .fz-card small{font-size:13px;color:var(--tx2)}
-  .fz-card em{font-style:normal;font-size:13px;font-weight:700;color:var(--gold)}.fz-card.on em{color:var(--tx2);font-weight:500}
+  .fz-card svg{width:24px;height:24px;flex:none}
+  /* name: up to 2 lines, then an ellipsis; the block keeps a 2-line height so size and action line up across cards */
+  .fz-card b{width:100%;min-height:calc(2 * 1.15em);box-sizing:content-box;font-size:13px;font-weight:600;line-height:1.15;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center}
+  .fz-card b span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
+  .fz-card small{font-size:11.5px;letter-spacing:-.1px;line-height:1.2;color:var(--tx2);opacity:.85;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .fz-card em{margin-top:auto;font-style:normal;font-size:12.5px;font-weight:700;color:var(--gold)}.fz-card.on em{color:var(--tx2);font-weight:500}
   .fz-lay{display:none;flex-direction:column;gap:4px}
   /* 4 layouts do not fit side by side at 13 px: the row swipes like the pieces rail, each card as wide as its text (at least) */
   .fz-cards{display:flex;gap:6px;height:60px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}.fz-cards::-webkit-scrollbar{display:none}
@@ -351,8 +350,8 @@ export function createFurnish(opts) {
   // ---------- library and layouts (dock)
   function buildRail() {
     const rows = ORDER.map(id => layout.find(o => o.id === id)).filter(Boolean), keep = rail.scrollLeft;   // keep the scroll spot when a tap rebuilds the rail
-    rail.innerHTML = rows.map(it => `<button class="fz-card${it.enabled ? ' on' : ''}${it === sel ? ' sel' : ''}${label(it).length > 12 ? ' two' : ''}" data-id="${it.id}" aria-label="${label(it)}, ${it.enabled ? 'placed, tap to remove' : 'not placed, tap to add'}">
-      ${ICON[GLYPH[it.asset]] || ''}<b>${label(it)}</b><small>${sizeText(it).replace(' × ', '×')}</small><em>${it.enabled ? 'Remove' : '+ Add'}</em></button>`).join('');
+    rail.innerHTML = rows.map(it => `<button class="fz-card${it.enabled ? ' on' : ''}${it === sel ? ' sel' : ''}" data-id="${it.id}" aria-label="${label(it)}, ${it.enabled ? 'placed, tap to remove' : 'not placed, tap to add'}">
+      ${ICON[GLYPH[it.asset]] || ''}<b><span>${label(it)}</span></b><small>${sizeText(it).replace(/ table$/, '')}</small><em>${it.enabled ? 'Remove' : '+ Add'}</em></button>`).join('');
     rail.scrollLeft = keep;
     $('[data-tab=pieces]').textContent = `Pieces · ${live().length} of ${rows.length}`;
   }
