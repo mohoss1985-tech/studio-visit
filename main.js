@@ -127,9 +127,9 @@ async function boot() {
     apartments: apts, apt, pick, map: meta.map,
     // the shown apartment: keep ?apt= in the address so a reload stays here; the other: reload with its ?apt=
     onPickApt: (id, reload) => { if (reload) location.href = aptUrl(id); else try { history.replaceState(null, '', aptUrl(id) + location.hash); } catch (e) {} },
-    onSwitchApt: () => { const i = apts.findIndex(a => a.id === apt); location.href = aptUrl(apts[(i + 1) % apts.length].id); },
     onStart: i => { controls.setZoom(1); tour.start(i || 0); },   // from the intro only: the one place zoom resets
-    onExplore: () => {}, onPlay: () => { topv.off(true); tour.toggle(); },   // any guide button first leaves the top view
+    // Explore: the tour waits where it is (no autoplay, no captions). Tour: it resumes from that stop (or starts / replays)
+    onExplore: () => { topv.off(true); tour.pause(true); }, onTour: () => { topv.off(true); tour.play(); },   // any guide button first leaves the top view
     onPrev: () => { topv.off(true); tour.prev(); }, onNext: () => { topv.off(true); tour.next(); }, onStep: i => { topv.off(true); tour.goTo(i); },
     onStyled: on => { styled = !!on; light.setMode(styled ? 'styled' : 'real'); R.renderer.shadowMap.needsUpdate = true; },
     onFurnish: () => { topv.off(true); tour.pause(true); furnish.enter(); }, onTop: () => topv.toggle(),
@@ -142,8 +142,8 @@ async function boot() {
   };
   tour = createTour({ controls, overlay, stops, openers: openerByName });
   // looking around never stops the guide (its dwell waits); walking pauses autoplay and keeps the stop
-  controls.on('user-look', () => { tour.onUserInput('look'); overlay.activity(); });
-  controls.on('user-move', () => { tour.onUserInput('move'); overlay.activity(); });
+  controls.on('user-look', () => { tour.onUserInput('look'); overlay.activity('look'); });
+  controls.on('user-move', () => { tour.onUserInput('move'); overlay.activity('move'); });
   // the canvas fills the screen; the floating controls cover a band at the bottom: lift the view centre above it
   const syncInset = () => R.setViewInset(overlay.viewInset());
   syncInset(); addEventListener('resize', syncInset);
@@ -213,7 +213,7 @@ async function boot() {
     if (tipV.z > 1) { overlay.setTip(null); return; }
     const W = cv.clientWidth, H = cv.clientHeight;
     const aimY = H * (1 - R.viewCenterY) / 2;
-    const x = THREE.MathUtils.clamp((tipV.x + 1) / 2 * W, 90, W - 90), y = THREE.MathUtils.clamp((1 - tipV.y) / 2 * H, 52, aimY - 14);
+    const x = THREE.MathUtils.clamp((tipV.x + 1) / 2 * W, 90, W - 90), y = THREE.MathUtils.clamp((1 - tipV.y) / 2 * H, 104, aimY - 14);   // below the apartment chip
     overlay.setTip(tipObj.userData.tip, x, y);
   }
 

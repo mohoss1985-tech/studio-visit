@@ -28,22 +28,28 @@ export const CSS = `
 .bar button span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .bar button i{display:grid;place-items:center}.bar button svg{width:20px;height:20px}
 .bar button:active{background:rgba(246,242,234,.16)}
-.gold-btn,.bar .b-start,.bar .b-play.go{color:#1b130b;background:var(--gold-grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
-.bar .b-start:active,.bar .b-play.go:active{background:var(--gold-grad-on)}
-.bar .b-play{width:44px;padding:0;color:var(--tx)}
-.bar .b-play svg,.bar .b-start svg{width:18px;height:18px}
-.bar .b-play.go svg{transform:translateX(1px)}   /* optical: the triangle's weight sits left of its box */
-/* the stop name + progress: the middle of the pill. Tap it for the stops sheet */
-.bar .b-mid{flex:1 1 auto;min-width:0;padding:0 6px;background:none;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;color:var(--tx)}
-.bar .b-mid:active{background:rgba(246,242,234,.08)}
-.mt{display:flex;align-items:baseline;gap:6px;min-width:0;line-height:1.15}
-.mt b{font-size:15px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.mt span{font-size:14px;font-weight:600;color:var(--tx2);flex:none}
-.steps{display:flex;gap:3px;height:3px}
+.bar .b-start{color:#1b130b;background:var(--gold-grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.bar .b-start:active{background:var(--gold-grad-on)}
+.bar .b-start svg{width:18px;height:18px}
+/* ---- mode: Tour | Explore. One segmented control, always visible; the lit half is where you are.
+   Tour lit = the guide drives (tap it again: the stops sheet). Explore lit = you walk freely, no autoplay, no captions */
+.seg{flex:1 1 auto;min-width:0;height:44px;display:flex;border-radius:22px;background:rgba(246,242,234,.07)}
+.bar .seg button{flex:1 1 auto;min-width:0;background:none;padding:0 12px;color:var(--tx2);flex-direction:column;gap:4px;line-height:1.1}
+.bar .seg button:active{background:rgba(246,242,234,.12)}
+.bar .seg .s-tour.on{color:#1b130b;background:var(--gold-grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.bar .seg .s-free.on{color:#1b130b;background:var(--tx)}
+.steps{display:flex;gap:2px;height:3px;width:100%;max-width:64px}
 .steps i{flex:1;min-width:0;position:relative;border-radius:2px;overflow:hidden;background:var(--line)}
 .steps b{position:absolute;inset:0;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 .steps .cur{background:rgba(246,242,234,.4)}
 .steps .cur b{transition:none}
+.s-tour.on .steps i{background:rgba(27,19,11,.22)}.s-tour.on .steps b{background:#1b130b}
+/* ---- apartment: a small segmented chip, top left, in every mode except the picker cards and Furnish */
+.apt{position:absolute;top:calc(var(--sat) + 12px);left:calc(var(--sal) + 12px);height:44px;border-radius:22px;display:flex;pointer-events:auto}
+.apt button{height:44px;min-width:44px;padding:0 14px;border-radius:22px;font-size:14px;font-weight:600;color:var(--tx2);white-space:nowrap}
+.apt button.on{color:#1b130b;background:var(--tx);cursor:default}
+.apt button:not(.on):active{background:rgba(246,242,234,.16)}
+#ui[data-pick] .apt,#ui[data-mode=furnish] .apt{display:none}
 /* mini plan = the Top view button */
 .bar .b-top{width:44px;padding:0;overflow:hidden;background:rgba(246,242,234,.06);box-shadow:inset 0 0 0 1px var(--edge)}
 .bar .b-top canvas{display:block;width:44px;height:44px}
@@ -59,7 +65,7 @@ export const CSS = `
 /* ---- intro: three actions on one line at 16 px, same names as later (Explore, Furnish) */
 #ui[data-mode=intro] .bar button{flex:1 1 auto;font-size:16px;padding:0 8px;gap:6px}
 #ui[data-mode=intro] .bar .b-start{padding:0 10px 0 8px}   /* optical: 2 px less on the icon side */
-#ui[data-mode=intro] .b-play,#ui[data-mode=intro] .b-mid,#ui[data-mode=intro] .b-furnish,#ui[data-mode=intro] .b-top{display:none}
+#ui[data-mode=intro] .seg,#ui[data-mode=intro] .b-furnish,#ui[data-mode=intro] .b-top{display:none}
 #ui:not([data-mode=intro]) .b-start,#ui:not([data-mode=intro]) .b-free,#ui:not([data-mode=intro]) .b-rearr{display:none}
 #ui[data-mode=furnish] .hud{display:none}
 /* ---- picker (no ?apt= in the link): two glass cards, no pill behind them */
@@ -74,7 +80,7 @@ export const CSS = `
 #ui[data-pick] .bar .b-apt small{font-size:14px;font-weight:500;color:var(--tx2)}
 #ui[data-pick] .bar .b-apt:active{background:rgba(60,44,30,.9)}
 /* ---- capsule: while you walk or look, only play + the stop line stay */
-#ui[data-slim] .dock{width:212px}
+#ui[data-slim] .dock{width:164px}
 #ui[data-slim] .b-top,#ui[data-slim] .b-furnish{display:none}
 /* ---- sheet: stops to jump to, Styled, apartment switch. Opens above the pill row, inside the same glass */
 .sheet{display:none;flex-direction:column;gap:8px}
@@ -87,7 +93,7 @@ export const CSS = `
 .strip button.cur{color:#1b130b;background:var(--gold-grad)}
 .strip button:active,.opts button:active{background:rgba(246,242,234,.16)}
 .opts{display:flex;gap:8px}
-.opts .b-styled{flex:none}.opts .sw{flex:1 1 auto;min-width:0}.opts .sw span{overflow:hidden;text-overflow:ellipsis}
+.opts .b-styled{flex:1 1 auto}
 .opts .x{width:44px;padding:0}
 .opts svg{width:20px;height:20px;flex:none}
 .opts .b-styled.on{color:var(--gold);background:rgba(200,146,90,.18)}
@@ -147,7 +153,7 @@ const SLIM_MS = 3000;   // walking or looking this long (no control touched) shr
 const PILL_H = 60, GAP = 12;   // the band the view centre is lifted above (pill + its margin; the safe area is added)
 
 /**
- * handlers: {onStart(i), onExplore, onPlay, onPrev, onNext, onStep(i), onStyled(bool), onFurnish, onTop, onPickApt(id, reload), onSwitchApt}
+ * handlers: {onStart(i), onExplore, onTour, onPrev, onNext, onStep(i), onStyled(bool), onFurnish, onTop, onPickApt(id, reload)}
  *   options: apartments [{id,name,detail}], apt (shown one), pick (show the apartment cards first), map {w,d}
  *   onStart(i): the intro's start button (i = 0) or a stop picked in the intro (i = that stop).
  * Returns {setGuide, setMode, toast, setStyled, setTop, setPlan, setPose, setTip, activity, viewInset, backSeen, showFallback, mode, root}
@@ -155,13 +161,13 @@ const PILL_H = 60, GAP = 12;   // the band the view centre is lifted above (pill
 export function createOverlay(h = {}) {
   ensureStyles();
   const apts = h.apartments || [], ci = apts.findIndex(a => a.id === h.apt), cur = apts[ci] || { name: '' };
-  const nextApt = apts.length > 1 ? apts[(ci + 1) % apts.length] : null;
   let pick = !!h.pick && apts.length > 1;
   let root = document.getElementById('ui');
   if (!root) { root = document.createElement('div'); root.id = 'ui'; document.body.appendChild(root); }
   root.innerHTML = `
   <div class="aim" aria-hidden="true"></div>
   <div class="tip" aria-live="polite"><b></b><span></span></div>
+  ${apts.length > 1 ? `<div class="apt glass" role="group" aria-label="${t('apt.label')}">${apts.map(a => `<button data-act="goapt" data-id="${a.id}"${a.id === h.apt ? ' class="on" aria-current="true"' : ''}>${a.name}</button>`).join('')}</div>` : ''}
   <div class="hud">
     <div class="note glass off">
         <button class="nb" data-act="prev">${I.prev}</button>
@@ -174,7 +180,6 @@ export function createOverlay(h = {}) {
         <div class="strip" role="group"></div>
         <div class="opts">
           <button data-act="styled" class="b-styled" aria-pressed="false"><i>${I.styled}</i><span></span></button>
-          ${nextApt ? `<button class="sw" data-act="switch">${I.swap}<span>${t('sheet.switch', { name: nextApt.name })}</span></button>` : ''}
           <button class="x" data-act="close" aria-label="${t('sheet.close')}">${I.close}</button>
         </div>
       </div>
@@ -183,8 +188,10 @@ export function createOverlay(h = {}) {
         <button data-act="start" class="b-start"><i>${I.play}</i><span data-k="intro.play"></span></button>
         <button data-act="explore" class="b-free"><span data-k="intro.free"></span></button>
         <button data-act="rearrange" class="b-rearr"><i>${I.furnish}</i><span data-k="bar.furnish"></span></button>
-        <button data-act="play" class="b-play"><i></i></button>
-        <button data-act="more" class="b-mid" aria-controls="ui-sheet" aria-expanded="false"><span class="mt"><b></b><span></span></span><span class="steps" aria-hidden="true"></span></button>
+        <div class="seg" role="group">
+          <button data-act="tour" class="s-tour" aria-pressed="false" aria-controls="ui-sheet"><span data-k="mode.tour"></span><span class="steps" aria-hidden="true"></span></button>
+          <button data-act="free" class="s-free" aria-pressed="false"><span data-k="mode.explore"></span></button>
+        </div>
         <button data-act="top" class="b-top" aria-pressed="false"><canvas></canvas></button>
         <button data-act="furnish" class="b-furnish"><i>${I.furnish}</i><span></span><em class="fdot" aria-hidden="true"></em></button>
       </nav>
@@ -194,7 +201,7 @@ export function createOverlay(h = {}) {
   const q = {
     dock: $('.dock'), note: $('.note'), steps: $('.steps'), strip: $('.strip'), txt: $('.txt'), count: $('.count'), cap: $('.cap'),
     prev: $('.nb[data-act=prev]'), next: $('.nb[data-act=next]'),
-    play: $('.b-play'), playIcon: $('.b-play i'), mid: $('.b-mid'), midT: $('.mt b'), midN: $('.mt span'),
+    tourB: $('.s-tour'), freeB: $('.s-free'), seg: $('.seg'),
     styled: $('.b-styled'), styledLbl: $('.b-styled span'), furnishLbl: $('.b-furnish span'),
     top: $('.b-top'), canvas: $('.b-top canvas'), tip: $('.tip'), tipName: $('.tip b'), tipDetail: $('.tip span')
   };
@@ -202,15 +209,16 @@ export function createOverlay(h = {}) {
   let seen = false, tipShown = false, backSeen = false;
   try { seen = localStorage.getItem(SEEN_KEY) === '1'; backSeen = localStorage.getItem(BACK_KEY) === '1'; } catch (e) {}
   let mode = 'intro', styled = false, toastRaw = null, toastTimer = null;
+  let free = false;   // Explore: the visitor walks on their own; the tour waits, its captions stay quiet
   // guide state, pushed by ui/tour.js every frame (only changes touch the DOM)
   let gs = { index: -1, n: 0, playing: false, gliding: false, done: false, titles: [], captions: [], progress: 0, away: false };
   let gKey = '', segs = [], fills = [], chips = [], shownProg = -1;
-  let showUntil = 0, showTimer = 0;   // the caption card's own clock (stop caption, explore hint, tour done)
+  let showUntil = 0, showTimer = 0, hintOn = false;   // the caption card's own clock (stop caption, explore hint, tour done)
 
   const hintText = () => t(coarse() ? 'hint.touch' : 'hint.desktop');
   const now = () => performance.now();
-  function showFor(ms) {
-    showUntil = now() + ms; clearTimeout(showTimer);
+  function showFor(ms, hint = false) {
+    hintOn = hint; showUntil = now() + ms; clearTimeout(showTimer);
     showTimer = setTimeout(() => { infoKey = null; renderInfo(); }, ms + 20);
   }
 
@@ -221,10 +229,10 @@ export function createOverlay(h = {}) {
     if (mode === 'intro') return ['', toastRaw || t('intro.lead', { n: gs.n }), false, false];
     if (mode !== 'visit') return null;
     if (toastRaw) return ['', toastRaw, false, false];
-    if (i < 0) return live ? ['', hintText(), true, false] : null;
+    if (free || i < 0) return live && hintOn ? ['', hintText(), true, false] : null;
     if (gs.done) return live ? [t('guide.doneTop'), t('guide.done'), false, false] : null;
     if (gs.gliding || gs.away || !live) return null;
-    return ['', gs.captions[i] || '', false, true];
+    return [t('guide.stopShort', { title: gs.titles[i] || '', i: i + 1, n: gs.n }), gs.captions[i] || '', false, true];
   }
   // a short cross-fade whenever the text changes, so a new stop reads as a new line rather than a flicker
   let infoKey = null, fadeT = 0;
@@ -274,16 +282,23 @@ export function createOverlay(h = {}) {
     root.dataset.guide = i < 0 ? 'off' : 'on';
     q.prev.disabled = i <= 0;
     q.next.disabled = gs.done || i >= gs.n - 1;
-    q.playIcon.innerHTML = gs.playing ? I.pause : gs.done ? I.replay : I.play;
-    q.play.setAttribute('aria-label', t(gs.playing ? 'bar.pause' : gs.done ? 'bar.replay' : 'bar.play'));
-    q.play.classList.toggle('go', !gs.playing && !gs.done);
     if (gs.done) { root.dataset.done = ''; setSlim(false); } else delete root.dataset.done;
-    q.midT.textContent = gs.done ? t('guide.doneTop') : (i < 0 || gs.away) ? t('guide.explore') : title;
-    q.midN.textContent = i < 0 || gs.done ? '' : t('pill.count', { i: i + 1, n: gs.n });
-    q.mid.setAttribute('aria-label', t('sheet.open'));
+    paintMode();
     paintSteps(); renderInfo();
   }
 
+  function paintMode() {
+    const i = gs.index;
+    q.tourB.classList.toggle('on', !free); q.freeB.classList.toggle('on', free);
+    q.tourB.setAttribute('aria-pressed', free ? 'false' : 'true'); q.freeB.setAttribute('aria-pressed', free ? 'true' : 'false');
+    q.tourB.setAttribute('aria-label', free ? t('mode.tourGo') : gs.done ? t('guide.doneTop') : i < 0 ? t('mode.tour') : t('mode.tourAt', { i: i + 1, n: gs.n, title: gs.titles[i] || '' }));
+    q.seg.setAttribute('aria-label', t('mode.label'));
+  }
+  function setFree(on) {
+    on = !!on; if (on === free) return;
+    free = on; if (on) { setSheet(false); showFor(HINT_MS, true); } else hintOn = false;
+    infoKey = null; paintMode(); renderInfo();
+  }
   function refresh() {
     root.querySelectorAll('[data-k]').forEach(el => { if (el.dataset.k) el.textContent = t(el.dataset.k); });
     q.prev.setAttribute('aria-label', t('tour.prev')); q.next.setAttribute('aria-label', t('tour.next'));
@@ -305,7 +320,7 @@ export function createOverlay(h = {}) {
   function setSheet(on) {
     sheet = !!on && mode === 'visit';
     if (sheet) { setSlim(false); root.dataset.sheet = ''; } else delete root.dataset.sheet;
-    q.mid.setAttribute('aria-expanded', sheet ? 'true' : 'false');
+    q.tourB.setAttribute('aria-expanded', sheet ? 'true' : 'false');
     if (sheet) { const c = chips[Math.max(0, gs.index)]; if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); }
   }
 
@@ -331,20 +346,20 @@ export function createOverlay(h = {}) {
     if (swallow) { swallow = false; return; }
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const a = b.dataset.act;
-    if (slim && q.dock.contains(b)) { setSlim(false); if (a === 'more') return; }   // the first tap on the capsule opens the pill
+    if (slim && q.dock.contains(b) && a !== 'tour' && a !== 'free') { setSlim(false); return; }   // a tap on the capsule opens the pill
     if (a === 'apt') {   // first screen: the shown apartment just goes on; the other one reloads with ?apt=
       if (b.dataset.id === h.apt) { pick = false; delete root.dataset.pick; infoKey = null; renderInfo(); h.onPickApt && h.onPickApt(b.dataset.id, false); }
       else h.onPickApt && h.onPickApt(b.dataset.id, true);
       return;
     }
-    if (a === 'more') { setSheet(!sheet); return; }
+    if (a === 'goapt') { if (b.dataset.id !== h.apt) h.onPickApt && h.onPickApt(b.dataset.id, true); return; }
+    if (a === 'tour') { const was = slim; setSlim(false); if (!free) { if (!was) setSheet(!sheet); return; } setFree(false); h.onTour && h.onTour(); return; }   // lit: the stops sheet; else back to the tour
+    if (a === 'free') { setSlim(false); if (!free) { setFree(true); h.onExplore && h.onExplore(); } return; }
     if (a === 'close') { setSheet(false); return; }
-    if (a === 'switch') { h.onSwitchApt && h.onSwitchApt(); return; }
     if (a === 'rearrange') { markSeen(); api.setMode('visit'); h.onFurnish && h.onFurnish(); }
-    else if (a === 'start') { api.setMode('visit'); h.onStart && h.onStart(0); }
-    else if (a === 'explore') { api.setMode('visit'); showFor(HINT_MS); infoKey = null; renderInfo(); (h.onExplore || h.onFree || (() => {}))(); }
-    else if (a === 'play') h.onPlay && h.onPlay();
-    else if (a === 'step') { setSheet(false); h.onStep && h.onStep(+b.dataset.i); }
+    else if (a === 'start') { free = false; api.setMode('visit'); h.onStart && h.onStart(0); }
+    else if (a === 'explore') { api.setMode('visit'); setFree(true); h.onExplore && h.onExplore(); }
+    else if (a === 'step') { setSheet(false); setFree(false); h.onStep && h.onStep(+b.dataset.i); }
     else if (a === 'prev') h.onPrev && h.onPrev();
     else if (a === 'next') h.onNext && h.onNext();
     else if (a === 'styled') { api.setStyled(!styled); h.onStyled && h.onStyled(styled); api.toast(t(styled ? 'toast.styledOn' : 'toast.styledOff')); }
@@ -401,6 +416,7 @@ export function createOverlay(h = {}) {
       const key = [gs.index, gs.n, gs.playing, gs.gliding, gs.done, gs.away].join('|');
       if (key !== gKey) {
         gKey = key;
+        if (gs.playing && free) { free = false; hintOn = false; }   // the guide took over (a stop picked, next / back)
         // a new arrival (or the end) starts the caption card's clock
         if ((gs.done && !was.done) || (!gs.gliding && gs.index >= 0 && (was.gliding || was.index !== gs.index))) showFor(gs.done ? DONE_MS : CAP_MS);
         renderGuide(); return;
@@ -418,7 +434,8 @@ export function createOverlay(h = {}) {
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastRaw = null; renderInfo(); }, ms);
     },
     /** the visitor walks or looks (controls' user-look / user-move): after SLIM_MS of it the pill becomes the capsule */
-    activity() {
+    activity(kind) {
+      if (mode === 'visit' && kind === 'move') setFree(true);   // walking on your own is exploring: the switch says so
       if (mode !== 'visit' || sheet || slim) return;
       const n = now();
       if (n - lastAct > 1500) { clearTimeout(slimT); slimT = 0; }   // a new stretch of walking or looking

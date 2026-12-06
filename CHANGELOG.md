@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.8.1 - 2026-12-06
+- Apartment switch always visible: a small "Studio | 1-Bedroom" chip at the top left, one tap from any mode.
+- Free navigation: a "Tour | Explore" switch in the pill. Explore walks freely with no autoplay or captions; Tour resumes from your stop. The lit half always shows the mode, and walking switches to Explore on its own.
+
 ## v1.8.0 - 2026-12-06
 - New immersive layout (designed with Mo's design skills, inspired by Juice): the 3D fills the screen and the controls live in one floating glass pill (772 of 844 px clear on a phone, was 703). The pill shrinks to a capsule after 3 s of walking or looking; caption cards fade in at stops and out again. Swipe the pill up for stops, Styled and the apartment switch.
 - Step back: pinch to zoom fully out, then keep pinching to walk backward. Same wall collision; a one-time tip explains it.

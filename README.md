@@ -52,7 +52,8 @@ Walk into the studio before moving in. You see it at eye height, at its real siz
 | What you want | On a phone | On a laptop |
 |---|---|---|
 | **Guided tour** (9 stops, a caption at each) | Tap **Start the visit**, or **▶ Play tour** | Same |
-| Pause or continue the tour | **⏸ Pause** / **▶ Play tour** | Same |
+| Walk freely, without the tour | Tap **Explore** in the pill. Tap **Tour** to go back to the guided visit | Same |
+| **Switch apartment** | Tap **Studio** or **1-Bedroom** in the chip at the top left | Same |
 | Jump to any stop | Swipe the pill up (or tap the stop name) and pick a stop, or **‹ ›** on the caption card | Same |
 | Look around | Drag anywhere. The tour keeps going and waits for you | Drag with the mouse |
 | Walk | Tap the floor where you want to go. The tour pauses on its stop | Click the floor, or `W` `A` `S` `D` / arrows |
