@@ -10,7 +10,7 @@
    "pitch": -0.03,
    "dwell": 3,
    "caption": {
-    "en": "You come in through a short corridor, 70 cm wide."
+    "en": "A short entry corridor, 70 cm wide."
    }
   },
   {
@@ -22,7 +22,7 @@
    "pitch": -0.08,
    "dwell": 4,
    "caption": {
-    "en": "The main room opens on your left, the kitchen on your right."
+    "en": "Main room on your left, kitchen on your right."
    }
   },
   {
@@ -34,7 +34,7 @@
    "pitch": -0.22,
    "dwell": 5,
    "caption": {
-    "en": "Your L couch: 230 x 151, chaise along the left wall."
+    "en": "L couch, 230 x 151, chaise on the left wall."
    }
   },
   {
@@ -46,7 +46,7 @@
    "pitch": -0.12,
    "dwell": 4,
    "caption": {
-    "en": "The bed under the window, wardrobes on the right."
+    "en": "Bed under the window, wardrobes on the right."
    }
   },
   {
@@ -59,7 +59,7 @@
    "dwell": 5,
    "action": "open:C1",
    "caption": {
-    "en": "Wardrobes C1 and C2: watch how far the doors open."
+    "en": "Wardrobes C1 and C2: see how far the doors open."
    }
   },
   {
@@ -83,7 +83,7 @@
    "pitch": -0.12,
    "dwell": 5,
    "caption": {
-    "en": "Kitchen on your right: fridge, sink, prep space, washer."
+    "en": "Kitchen at right: fridge, sink, prep, washer."
    }
   },
   {

@@ -1,5 +1,6 @@
 // Engine A · first-person controls, touch first.
 // Touch is Matterport-style: drag anywhere to look, tap the floor to walk, tap a glowing dot to open, pinch to zoom.
+// Pinching further once fully zoomed out walks you backward (the only way back on a phone; S / down arrow on desktop).
 // No joystick: it fought with look and tap on a phone. Desktop adds WASD / arrows.
 // Yaw convention: yaw 0 looks toward +z (down the long wall). Forward = (sin yaw, cos yaw).
 // Positive yaw turns toward +x (a left turn when looking along +z). Pitch + is up. Radians.
@@ -10,6 +11,10 @@ const PITCH_MAX = THREE.MathUtils.degToRad(70);
 // and allow ~6 cm closer). 28 cm keeps the near plane and the narrow portrait view off the wall face, and still passes
 // the studio's 70 cm corridor and the 1-bedroom's 85 cm door (75 cm clear past the open leaf).
 const WALK = 1.1, SPRINT = 1.7, RADIUS = 0.28;
+// Pinch-back: at zoom 1 (fully out), pinching on past a 15 % dead zone walks backward, BACK_PER_LN metres per e-fold of
+// finger gap (a full phone pinch, ~250 -> ~80 px, is about 1.5 m). Slower than walking forward, since you cannot see where
+// you go. Same collider.slide as every other move, so it stops or slides at walls and never clips.
+const BACK_DEAD = 1.15, BACK_PER_LN = 1.5, BACK_SPEED = 0.9;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const wrap = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 
@@ -28,7 +33,7 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
   let look = null;           // {y0,p0,y1,p1,t,dur,resolve}
   // zoom: pinch (2 fingers), mouse wheel, + / - keys. camera.zoom narrows the view; 1 = normal eye
   const ZMIN = 1, ZMAX = 2.8;
-  let zoom = 1, pinch = null;           // pinch: {a, b, d0, z0}
+  let zoom = 1, pinch = null;           // pinch: {a, b, d0, z0, dMin, want}: want = metres of walk-back this pinch asks for
   const touches = new Map();            // pointerId -> {x, y}
   const ignore = new Set();             // fingers that ended a pinch: no tap, no look
   function setZoom(z) {
@@ -39,6 +44,7 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
   const tdist = () => { const [p, q] = [...touches.values()]; return Math.hypot(p.x - q.x, p.y - q.y) || 1; };
   const ld = { x: 0, z: 0 };
   let vel = 0, bobPhase = 0, bobAmt = 0, lastMoveEmit = 0;
+  const back = { left: 0, stall: 0 };   // pinch-back: metres still owed to the pinch
 
   // ---------- floor rings (DOM, pointer-events none): one under the finger, one at the walk destination.
   // Flattened ellipses read as lying on the floor.
@@ -52,7 +58,10 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
   };
   const fingerRing = mkRing(68), destRing = mkRing(46);
   const showRing = (el, x, y) => { if (el) { el.style.transform = `translate(${x}px,${y}px)`; el.style.opacity = '1'; } };
-  const hideRing = (el) => { if (el) el.style.opacity = '0'; };
+  const hideRing = (el) => { if (el === fingerRing) clearTimeout(ringT); if (el) el.style.opacity = '0'; };
+  // the finger ring waits 120 ms: a quick drag (a look) or a second finger (a pinch) never flashes it
+  let ringT = 0;
+  const RING_DELAY = 120;
   let destOn = false, userWalk = false;
   const rv = new THREE.Vector3();
 
@@ -88,20 +97,43 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size === 2) {
         hideRing(fingerRing); looks.clear(); userLook();   // a pinch is a look: it may stop a scripted turn, never a walk
-        const [a, b] = [...touches.keys()];
-        pinch = { a, b, d0: tdist(), z0: zoom };
+        const [a, b] = [...touches.keys()], d = tdist();
+        pinch = { a, b, d0: d, z0: zoom, dMin: d, want: 0 };
         e.preventDefault(); return;
       }
       if (pinch) { ignore.add(e.pointerId); e.preventDefault(); return; }
     }
     looks.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false });
-    if (isTouch) showRing(fingerRing, e.clientX, e.clientY);   // a tap here will walk: show where
+    if (isTouch) {   // a tap here will walk: show where, once the touch has held still for RING_DELAY
+      const id = e.pointerId, x = e.clientX, y = e.clientY;
+      clearTimeout(ringT);
+      ringT = setTimeout(() => { const l = looks.get(id); if (l && !l.moved && !pinch) showRing(fingerRing, x, y); }, RING_DELAY);
+    }
     e.preventDefault();
   }
   function onMove(e) {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && (e.pointerId === pinch.a || e.pointerId === pinch.b)) {
-      if (touches.size >= 2) { setZoom(pinch.z0 * tdist() / pinch.d0); userLook(); }
+      if (touches.size >= 2) {
+        const d = tdist(), want = pinch.z0 * d / pinch.d0;
+        if (want >= ZMIN) { setZoom(want); userLook(); }
+        else {
+          // past full zoom-out: the gap at zoom 1 is dEdge; after a 15 % dead zone the rest of the pinch walks back
+          if (zoom > ZMIN) setZoom(ZMIN);
+          const dStart = pinch.d0 * ZMIN / pinch.z0 / BACK_DEAD;
+          if (d < pinch.dMin) pinch.dMin = d;
+          if (d > pinch.dMin + 6 && pinch.want > 0) {
+            // fingers opening again after a walk-back: zoom in from here at once (no forward walk, no dead stretch)
+            pinch.d0 = d; pinch.z0 = ZMIN; pinch.dMin = d; pinch.want = 0; back.left = 0;
+          } else if (d < dStart && api.enabled) {
+            const w = BACK_PER_LN * Math.log(dStart / d);
+            if (w > pinch.want) {
+              if (!pinch.want) { userMove(); emit('pinch-back'); back.stall = 0; back.blocked = false; }
+              back.left += w - pinch.want; pinch.want = w;
+            }
+          } else userLook();
+        }
+      }
       e.preventDefault(); return;
     }
     if (ignore.has(e.pointerId)) { e.preventDefault(); return; }
@@ -208,9 +240,24 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     if (m > 1) { fx /= m; fz /= m; }
     const target = Math.min(1, m);
     if (m > 0.001) userMove();
-    vel += (target - vel) * Math.min(1, dt * 12);              // light smoothing
-    if (m > 0.001) { const sy = Math.sin(pose.yaw), cy = Math.cos(pose.yaw); ld.x = sy * fz - cy * fx; ld.z = cy * fz + sy * fx; const l = Math.hypot(ld.x, ld.z) || 1; ld.x /= l; ld.z /= l; }
-    if (vel > 0.01) { const sp = WALK * boost * vel * dt; moved += tryMove(pose.x + ld.x * sp, pose.z + ld.z * sp); }
+    // step back: straight away from where you look, only while no key moves you (keys win, no fighting)
+    const backing = api.enabled && m <= 0.001 && back.left > 0.005;
+    if (!api.enabled || m > 0.001) back.left = 0;
+    // the pinch-back eases out over its last 20 cm, so it stops where the fingers asked, not a stride later
+    vel += ((backing ? Math.min(1, back.left / 0.2 + 0.1) : target) - vel) * Math.min(1, dt * 12);   // light smoothing
+    if (backing) { userMove(); ld.x = -Math.sin(pose.yaw); ld.z = -Math.cos(pose.yaw); boost = BACK_SPEED / WALK; }
+    else if (m > 0.001) { const sy = Math.sin(pose.yaw), cy = Math.cos(pose.yaw); ld.x = sy * fz - cy * fx; ld.z = cy * fz + sy * fx; const l = Math.hypot(ld.x, ld.z) || 1; ld.x /= l; ld.z /= l; }
+    else if (back.slow) boost = BACK_SPEED / WALK;   // the ease-out after a step back keeps its own speed
+    if (vel > 0.01) {
+      const sp = WALK * boost * vel * dt, mv = tryMove(pose.x + ld.x * sp, pose.z + ld.z * sp); moved += mv;
+      if (backing) {
+        back.left = Math.max(0, back.left - mv);
+        // a wall or furniture right behind: slid to a stop. End the step and say so once
+        if (mv < sp * 0.25) { back.stall += dt; if (back.stall > 0.25) { back.left = 0; if (!back.blocked) { back.blocked = true; emit('back-blocked'); } } }
+        else { back.stall = 0; back.blocked = false; }
+      }
+    }
+    back.slow = backing || (back.slow && vel > 0.01 && m <= 0.001);
     // walkTo
     if (walk) {
       // reached an intermediate waypoint (a corner of the planned path): head for the next one without slowing
@@ -259,7 +306,7 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
   };
 
   api.setPose = function (p = {}) {
-    cancelAnims();
+    cancelAnims(); back.left = 0;
     if (p.x !== undefined) pose.x = p.x;
     if (p.z !== undefined) pose.z = p.z;
     if (collider && collider.blocked(pose.x, pose.z, RADIUS)) {   // a pose against or in a wall: the nearest spot clear of it
@@ -276,7 +323,7 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
    *  Resolves true on arrival, false if cancelled or stuck.
    *  opts: {speed=1.1, turn=0 (rad/s to face walking direction; 0 = keep looking where you look), snap} */
   api.walkTo = function (x, z, opts = {}) {
-    cancelAnims();
+    cancelAnims(); back.left = 0;
     let pts = [{ x, z }];
     if (collider) {
       const g = collider.nearestFree(x, z, RADIUS, 0.8) || { x, z };   // a tap right at a wall: stop 28 cm short of it
@@ -298,6 +345,8 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
       look = { y0: pose.yaw, dy: wrap(yaw - pose.yaw), p0: pose.pitch, p1: pitch, t: 0, dur, resolve };
     });
   };
+  /** true while a pinch-back is still walking you backward */
+  Object.defineProperty(api, 'backing', { get: () => back.left > 0.005 || (back.slow && vel > 0.01) });
   api.setZoom = setZoom;
   Object.defineProperty(api, 'zoom', { get: () => zoom });
   /** true while a look finger (or the mouse button, or a pinch) is down on the view: the guide's dwell waits */

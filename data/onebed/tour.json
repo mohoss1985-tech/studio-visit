@@ -10,7 +10,7 @@
    "pitch": -0.03,
    "dwell": 3,
    "caption": {
-    "en": "You come in through a short corridor, 1.2 m wide."
+    "en": "A short entry corridor, 1.2 m wide."
    }
   },
   {
@@ -22,7 +22,7 @@
    "pitch": -0.08,
    "dwell": 4,
    "caption": {
-    "en": "The living room opens ahead: 3.7 x 5 m, the window at the far end."
+    "en": "Living room, 3.7 x 5 m, window at the far end."
    }
   },
   {
@@ -34,7 +34,7 @@
    "pitch": -0.12,
    "dwell": 5,
    "caption": {
-    "en": "An L-shaped kitchen: fridge, hob, sink in the corner, space for a washer."
+    "en": "L kitchen: fridge, hob, corner sink, washer gap."
    }
   },
   {
@@ -71,7 +71,7 @@
    "pitch": -0.08,
    "dwell": 5,
    "caption": {
-    "en": "The bedroom: about 3.6 x 3.35 m of free floor. AC above the bathroom wall."
+    "en": "Bedroom, ~3.6 x 3.35 m free. AC above bath wall."
    }
   },
   {
@@ -84,7 +84,7 @@
    "dwell": 4,
    "action": "open:sashBed",
    "caption": {
-    "en": "A window niche, with the bathroom door on the right."
+    "en": "Window niche, bathroom door on the right."
    }
   },
   {

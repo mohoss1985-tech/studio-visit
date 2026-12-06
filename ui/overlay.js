@@ -1,108 +1,120 @@
-// UI v3: one solid dock under the 3D view (steps bar + info line + mini-map + buttons). Nothing is drawn over the room.
-// One mode after the intro: "visit". The guide (ui/tour.js) feeds the steps bar and the info line through setGuide().
+// UI v4: the 3D view fills the screen. One glass pill floats at the bottom (12 px from the edges, above the home bar);
+// a caption card fades in above it at a stop, for tips and for short messages, then fades out.
+// While you walk or look, the pill shrinks to a small capsule. Swipe the pill up (or tap the stop name) for the stops,
+// Styled and the apartment switch. One mode after the intro: "visit". ui/tour.js feeds it through setGuide().
 import { t } from './i18n.js';
 
 export const CSS = `
-:root{--glass:rgba(18,16,14,.55);--glass-line:rgba(246,242,234,.14);--tx:#F6F2EA;--tx2:#BDB5A8;--gold:#C8925A;--red:#E5584B;--ok:#8FBF8A;
---line:rgba(246,242,234,.16);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+:root{--glass:rgba(21,18,15,.82);--edge:rgba(246,242,234,.12);--tx:#F6F2EA;--tx2:#BDB5A8;--gold:#C8925A;--goldhi:#D9A56C;--red:#E5584B;--ok:#8FBF8A;
+--line:rgba(246,242,234,.16);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
+--gold-grad:linear-gradient(145deg,#D9A56C,#B67A42);--gold-grad-on:linear-gradient(145deg,#C99862,#A66E3A);
+--lift:0 1px 2px rgba(0,0,0,.35),0 6px 16px rgba(0,0,0,.28),0 18px 40px rgba(0,0,0,.22)}
 #ui,#ui *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 #ui{position:fixed;inset:0;z-index:10;pointer-events:none;color:var(--tx);font:500 16px/1.45 "Inter",system-ui,sans-serif;
  -webkit-user-select:none;user-select:none;overflow:hidden}
 :where(#ui) button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;pointer-events:auto;touch-action:manipulation}
-.glass{background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);
- border:1px solid var(--glass-line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.06)}
+:where(#ui) svg{display:block}
 .hid{opacity:0!important;pointer-events:none!important;visibility:hidden}
-/* ---- dock: a solid panel UNDER the 3D view (the canvas stops above it), never over the room */
-.dock{position:absolute;left:0;right:0;bottom:0;height:var(--dock-h);padding:0 calc(var(--sar) + 10px) calc(var(--sab) + 6px) calc(var(--sal) + 10px);
- background:#15120F;border-top:1px solid rgba(246,242,234,.1);pointer-events:auto;display:flex;flex-direction:column;gap:2px}
-/* steps bar: one segment per stop. The visible bar is 5 px; each segment's tap target is the full 28 px row and its share of the width */
-.srow{flex:none;height:28px;display:flex;align-items:center;gap:6px}
-.steps{flex:1;min-width:0;height:28px;display:flex;margin:0 -3px}
-.steps button{flex:1;min-width:0;height:28px;position:relative}
-.steps i{position:absolute;left:3px;right:3px;top:11px;height:5px;border-radius:3px;overflow:hidden;background:var(--line);transition:background .25s,transform .25s}
-.steps b{position:absolute;inset:0;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
-.steps .cur i{background:rgba(246,242,234,.4);transform:scaleY(1.4)}
-.steps .cur b{transition:none}
-.steps button:active i{background:rgba(246,242,234,.55)}
-#ui[data-mode=intro] .steps{opacity:.55}
-.info{flex:none;height:56px;display:flex;align-items:center;gap:8px;min-width:0}
-.map{flex:none;width:52px;height:52px;border-radius:7px;overflow:hidden;background:rgba(246,242,234,.05)}
-.map canvas{display:block;width:100%;height:100%}
-.txt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;transition:opacity .15s ease}
-.count{font-size:13px;line-height:1.15;color:var(--gold);font-weight:600;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cap{font-size:16px;line-height:1.25;color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.cap.soft{color:var(--tx2);font-size:14.5px}
-.nb{flex:none;width:40px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(246,242,234,.08);transition:opacity .2s}
-.nb:active{background:rgba(246,242,234,.2)}.nb svg{width:22px;height:22px}
-.nb[disabled]{opacity:.28;cursor:default}
-.bar{flex:none;height:46px;display:flex;gap:6px}
-.bar button{flex:1;min-width:0;padding:0 8px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px;font-weight:600;color:var(--tx2);
- background:rgba(246,242,234,.06);transition:background .2s,color .2s;white-space:nowrap}
+/* glass: 82 % ink + blur keeps text at 4.5:1 or better over the white floor. A transparent border keeps an edge in forced colours */
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(1.3);backdrop-filter:blur(20px) saturate(1.3);
+ border:1px solid transparent;box-shadow:var(--lift),inset 0 0 0 1px var(--edge),inset 0 1px 0 rgba(255,255,255,.07)}
+/* ---- the floating controls: a column pinned above the home bar */
+.hud{position:absolute;left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);bottom:calc(var(--sab) + 12px);display:flex;justify-content:center;pointer-events:none}
+.dock{position:relative;width:100%;max-width:480px;border-radius:30px;padding:7px;display:flex;flex-direction:column;gap:8px;pointer-events:auto;touch-action:pan-x;
+ transition:width .32s cubic-bezier(.2,.8,.2,1)}
+.bar{flex:none;height:44px;display:flex;align-items:center;gap:8px;min-width:0}
+.bar button{flex:none;height:44px;min-width:44px;border-radius:22px;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:7px;
+ font-size:15px;font-weight:600;color:var(--tx2);background:rgba(246,242,234,.07);white-space:nowrap;transition:background .2s,color .2s}
 .bar button span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.bar button i{display:grid;place-items:center}.bar button svg{width:21px;height:21px}
-.bar button.on{background:rgba(200,146,90,.2);color:var(--gold)}
+.bar button i{display:grid;place-items:center}.bar button svg{width:20px;height:20px}
 .bar button:active{background:rgba(246,242,234,.16)}
-/* gold = the one thing to press next: start in the intro, play when the guide is not running */
-.bar .b-start{flex:1.15}
-.bar .b-play{flex:1.3}
-.bar .b-start,.bar .b-play.go{color:#1b130b;background:linear-gradient(145deg,#D9A56C,#B67A42)}
-.bar .b-start:active,.bar .b-play.go:active{background:linear-gradient(145deg,#C99862,#A66E3A)}
-.bar .b-start svg,.bar .b-play svg{width:18px;height:18px}
-/* secondary accent: gold outline + tint (Furnish, Rearrange). Becomes the gold primary once the tour is done */
+.gold-btn,.bar .b-start,.bar .b-play.go{color:#1b130b;background:var(--gold-grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.bar .b-start:active,.bar .b-play.go:active{background:var(--gold-grad-on)}
+.bar .b-play{width:44px;padding:0;color:var(--tx)}
+.bar .b-play svg,.bar .b-start svg{width:18px;height:18px}
+.bar .b-play.go svg{transform:translateX(1px)}   /* optical: the triangle's weight sits left of its box */
+/* the stop name + progress: the middle of the pill. Tap it for the stops sheet */
+.bar .b-mid{flex:1 1 auto;min-width:0;padding:0 6px;background:none;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;color:var(--tx)}
+.bar .b-mid:active{background:rgba(246,242,234,.08)}
+.mt{display:flex;align-items:baseline;gap:6px;min-width:0;line-height:1.15}
+.mt b{font-size:15px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mt span{font-size:14px;font-weight:600;color:var(--tx2);flex:none}
+.steps{display:flex;gap:3px;height:3px}
+.steps i{flex:1;min-width:0;position:relative;border-radius:2px;overflow:hidden;background:var(--line)}
+.steps b{position:absolute;inset:0;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.steps .cur{background:rgba(246,242,234,.4)}
+.steps .cur b{transition:none}
+/* mini plan = the Top view button */
+.bar .b-top{width:44px;padding:0;overflow:hidden;background:rgba(246,242,234,.06);box-shadow:inset 0 0 0 1px var(--edge)}
+.bar .b-top canvas{display:block;width:44px;height:44px}
+.bar .b-top.on{box-shadow:inset 0 0 0 2px var(--gold)}
 .bar .b-furnish,.bar .b-rearr{position:relative;color:var(--gold);background:rgba(200,146,90,.14);box-shadow:inset 0 0 0 1.5px rgba(200,146,90,.7)}
 .bar .b-furnish:active,.bar .b-rearr:active{background:rgba(200,146,90,.28)}
-#ui[data-done] .b-furnish{color:#1b130b;background:linear-gradient(145deg,#D9A56C,#B67A42);box-shadow:none}
-#ui[data-done] .b-furnish:active{background:linear-gradient(145deg,#C99862,#A66E3A)}
-#ui[data-done] .b-play{color:var(--tx2);background:rgba(246,242,234,.06)}
-.bar .b-rearr svg{width:19px;height:19px}
-/* intro: three actions share the row, labels wrap to two lines instead of being cut */
-#ui[data-mode=intro] .bar button{padding:0 6px;gap:5px;font-size:14px;line-height:1.1;white-space:normal;text-align:center}
-#ui[data-mode=intro] .bar .b-start{flex:1 1 0}#ui[data-mode=intro] .bar .b-free{flex:.85 1 0}#ui[data-mode=intro] .bar .b-rearr{flex:1.25 1 0}
-#ui[data-mode=intro] .bar button span{overflow:visible;text-overflow:clip}
-#ui[data-mode=intro] .bar .b-start svg,#ui[data-mode=intro] .bar .b-rearr svg{width:17px;height:17px;flex:none}
-.fdot{position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 0 rgba(200,146,90,.7);animation:fpulse 1.8s ease-out infinite;pointer-events:none}
+#ui[data-done] .b-furnish{color:#1b130b;background:var(--gold-grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+#ui[data-done] .b-furnish:active{background:var(--gold-grad-on)}
+.fdot{position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 0 rgba(200,146,90,.7);animation:fpulse 1.8s ease-out infinite;pointer-events:none}
 #ui[data-done] .fdot{background:#fff}
 #ui[data-seen] .fdot,#ui[data-mode=intro] .fdot{display:none}
 @keyframes fpulse{0%{box-shadow:0 0 0 0 rgba(200,146,90,.75)}80%,100%{box-shadow:0 0 0 9px rgba(200,146,90,0)}}
-@media (prefers-reduced-motion:reduce){.fdot{animation:none}}
-@media (max-width:360px){.bar button{font-size:14px;gap:5px;padding:0 6px}.bar button svg{width:19px;height:19px}}
-/* name tag of what you look at + a small aim dot at the centre of the 3D view */
+/* ---- intro: three actions on one line at 16 px, same names as later (Explore, Furnish) */
+#ui[data-mode=intro] .bar button{flex:1 1 auto;font-size:16px;padding:0 8px;gap:6px}
+#ui[data-mode=intro] .bar .b-start{padding:0 10px 0 8px}   /* optical: 2 px less on the icon side */
+#ui[data-mode=intro] .b-play,#ui[data-mode=intro] .b-mid,#ui[data-mode=intro] .b-furnish,#ui[data-mode=intro] .b-top{display:none}
+#ui:not([data-mode=intro]) .b-start,#ui:not([data-mode=intro]) .b-free,#ui:not([data-mode=intro]) .b-rearr{display:none}
+#ui[data-mode=furnish] .hud{display:none}
+/* ---- picker (no ?apt= in the link): two glass cards, no pill behind them */
+.bar .b-apt{display:none}
+#ui[data-pick] .dock{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;padding:0;border-radius:0}
+#ui[data-pick] .bar{height:84px}
+#ui[data-pick] .bar button:not(.b-apt){display:none}
+#ui[data-pick] .bar .b-apt{display:flex;flex:1 1 0;height:84px;border-radius:24px;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:0 16px;text-align:start;line-height:1.2;white-space:normal;
+ color:var(--tx);background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(1.3);backdrop-filter:blur(20px) saturate(1.3);
+ box-shadow:var(--lift),inset 0 0 0 1.5px rgba(200,146,90,.55)}
+#ui[data-pick] .bar .b-apt b{font-size:17px;font-weight:600;color:var(--goldhi)}
+#ui[data-pick] .bar .b-apt small{font-size:14px;font-weight:500;color:var(--tx2)}
+#ui[data-pick] .bar .b-apt:active{background:rgba(60,44,30,.9)}
+/* ---- capsule: while you walk or look, only play + the stop line stay */
+#ui[data-slim] .dock{width:212px}
+#ui[data-slim] .b-top,#ui[data-slim] .b-furnish{display:none}
+/* ---- sheet: stops to jump to, Styled, apartment switch. Opens above the pill row, inside the same glass */
+.sheet{display:none;flex-direction:column;gap:8px}
+#ui[data-sheet] .sheet{display:flex}
+.handle{width:36px;height:4px;border-radius:2px;background:rgba(246,242,234,.3);margin:2px auto 0}
+.strip{display:flex;gap:8px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;margin:0 -7px;padding:0 7px;scroll-padding:0 7px;touch-action:pan-x}
+.strip::-webkit-scrollbar{display:none}
+.strip button,.opts button{flex:none;height:44px;border-radius:22px;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px;font-weight:600;color:var(--tx2);background:rgba(246,242,234,.07);white-space:nowrap}
+.strip button em{font-style:normal;font-size:14px}
+.strip button.cur{color:#1b130b;background:var(--gold-grad)}
+.strip button:active,.opts button:active{background:rgba(246,242,234,.16)}
+.opts{display:flex;gap:8px}
+.opts .b-styled{flex:none}.opts .sw{flex:1 1 auto;min-width:0}.opts .sw span{overflow:hidden;text-overflow:ellipsis}
+.opts .x{width:44px;padding:0}
+.opts svg{width:20px;height:20px;flex:none}
+.opts .b-styled.on{color:var(--gold);background:rgba(200,146,90,.18)}
+/* ---- caption card: above the pill, full width. Stop captions (with back / next), tips, short messages */
+.note{position:absolute;left:50%;bottom:calc(100% + 8px);width:100%;max-width:480px;transform:translate(-50%,0);border-radius:28px;padding:6px;min-height:56px;
+ display:flex;align-items:center;gap:4px;pointer-events:auto;transition:opacity .25s ease,transform .25s ease,visibility 0s}
+.note.off{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,6px);transition:opacity .25s ease,transform .25s ease,visibility 0s .25s}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:2px 10px;transition:opacity .15s ease}
+.count{font-size:14px;line-height:1.2;color:var(--goldhi);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap{font-size:16px;line-height:20px;color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cap.soft{color:var(--tx2)}
+.nb{flex:none;width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--tx);background:rgba(246,242,234,.08);transition:opacity .2s}
+.nb:active{background:rgba(246,242,234,.2)}.nb svg{width:22px;height:22px}
+.nb[disabled]{opacity:.28;cursor:default}
+.note:not([data-nav]) .nb{display:none}
+/* ---- name tag of what you look at + a small aim dot at the centre of the visible 3D (above the controls) */
 .tip{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:7px;row-gap:1px;max-width:min(360px,92vw);padding:6px 12px;border-radius:999px;
- background:rgba(18,16,14,.74);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(246,242,234,.16);
+ background:rgba(18,16,14,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(246,242,234,.16);
  white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s ease;will-change:transform}
 .tip.show{opacity:1}
-.tip b{font-size:14.5px;font-weight:600;color:var(--tx)}
-.tip span{font-size:13px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis}
-.aim{position:absolute;left:50%;top:calc((100% - var(--dock-h)) / 2);width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;
+.tip b{font-size:15px;font-weight:600;color:var(--tx)}
+.tip span{font-size:14px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis}
+.aim{position:absolute;left:50%;top:calc((100% - var(--view-inset,0px)) / 2);width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;
  background:rgba(255,255,255,.7);box-shadow:0 0 0 1.5px rgba(0,0,0,.25);pointer-events:none;transition:opacity .3s}
-#ui:not([data-mode=visit]) .aim,#ui:not([data-mode=visit]) .tip{opacity:0}
-/* modes: intro | visit | furnish. Arrows only once the guide has a stop */
-#ui:not([data-mode=visit]) .nb,#ui[data-guide=off] .nb{display:none}
-#ui[data-mode=intro] .b-play,#ui[data-mode=intro] .b-styled,#ui[data-mode=intro] .b-furnish,#ui[data-mode=intro] .b-top{display:none}
-#ui:not([data-mode=intro]) .b-rearr{display:none}
-/* visit has 4 buttons: size them to their content so labels are never cut at 393 px */
-#ui[data-mode=visit] .bar button{flex:1 1 auto;padding:0 5px;gap:5px}
-#ui[data-mode=visit] .bar button svg{width:19px;height:19px}
-@media (max-width:420px){#ui[data-mode=visit] .bar button{font-size:14px}}
-/* top view: the aim dot and name tag belong to first person */
-#ui[data-top] .aim,#ui[data-top] .tip{opacity:0}
-#ui:not([data-mode=intro]) .b-start,#ui:not([data-mode=intro]) .b-free{display:none}
-#ui[data-mode=furnish] .dock{display:none}
-/* apartment: a small switch chip at the end of the steps row; on the first screen two cards to choose from */
-.sw{flex:none;height:24px;padding:0 9px 0 7px;border-radius:999px;display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--tx2);
- background:rgba(246,242,234,.07);box-shadow:inset 0 0 0 1px rgba(246,242,234,.14);white-space:nowrap}
-.sw svg{width:14px;height:14px;flex:none}.sw:active{background:rgba(246,242,234,.18)}
-.sw::before{content:"";position:absolute;inset:-10px -4px}
-.sw{position:relative}
-.bar .b-apt{display:none}
-#ui[data-pick] .bar .b-apt{display:flex;flex:1 1 0;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:0 12px;text-align:start;line-height:1.15;
- color:var(--tx);background:rgba(246,242,234,.07);box-shadow:inset 0 0 0 1.5px rgba(200,146,90,.55)}
-#ui[data-pick] .bar .b-apt b{font-size:15px;font-weight:600;color:var(--gold)}
-#ui[data-pick] .bar .b-apt small{font-size:12px;font-weight:500;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-#ui[data-pick] .bar .b-apt:active{background:rgba(200,146,90,.22)}
-#ui[data-pick] .bar button:not(.b-apt){display:none}
-#ui[data-pick] .steps,#ui[data-pick] .sw{visibility:hidden}
-@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
+#ui:not([data-mode=visit]) .aim,#ui:not([data-mode=visit]) .tip,#ui[data-top] .aim,#ui[data-top] .tip{opacity:0}
+@media (max-width:360px){.bar button{font-size:14px;padding:0 10px}#ui[data-mode=intro] .bar button{font-size:14px;padding:0 6px}#ui[data-mode=intro] .bar .b-start svg{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}.fdot{animation:none}}
 `;
 
 export function ensureStyles() {
@@ -110,142 +122,191 @@ export function ensureStyles() {
   const s = document.createElement('style'); s.id = 'ui-css'; s.textContent = CSS; document.head.appendChild(s);
 }
 
+// icons: 24 grid, currentColor; strokes ~2 px to sit with the 600-weight labels
 const I = {
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.6v14.8a1 1 0 0 0 1.5.86l12-7.4a1 1 0 0 0 0-1.72l-12-7.4A1 1 0 0 0 7 4.6z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></svg>',
-  styled: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor"/></svg>',
-  furnish: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 11h7v9.5M14 3.5v4.5h6.5"/></svg>',
+  replay: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4.2h4.2"/></svg>',
+  styled: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor"/></svg>',
+  furnish: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 11h7v9.5M14 3.5v4.5h6.5"/></svg>',
   prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
-  top: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 7.5V5.8M12 18.2v-1.7M7.5 12H5.8M18.2 12h-1.7" stroke-linecap="round"/></svg>',
+  top: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 7.5V5.8M12 18.2v-1.7M7.5 12H5.8M18.2 12h-1.7" stroke-linecap="round"/></svg>',
   swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
 };
 export const ICONS = I;
 
 const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+const coarse = () => { try { return matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } };
+
+const CAP_MS = 7000;    // a stop caption stays this long after arrival, then the card fades
+const HINT_MS = 6000;   // the how-to line when you explore without the tour
+const DONE_MS = 9000;
+const SLIM_MS = 3000;   // walking or looking this long (no control touched) shrinks the pill to the capsule
+const PILL_H = 60, GAP = 12;   // the band the view centre is lifted above (pill + its margin; the safe area is added)
 
 /**
  * handlers: {onStart(i), onExplore, onPlay, onPrev, onNext, onStep(i), onStyled(bool), onFurnish, onTop, onPickApt(id, reload), onSwitchApt}
  *   options: apartments [{id,name,detail}], apt (shown one), pick (show the apartment cards first), map {w,d}
- *   onStart(i): the intro's start button (i = 0) or a step tapped in the intro (i = that stop).
- * Returns {setGuide, setMode, toast, setStyled, setPlan, setPose, setTip, showFallback, mode, root}
+ *   onStart(i): the intro's start button (i = 0) or a stop picked in the intro (i = that stop).
+ * Returns {setGuide, setMode, toast, setStyled, setTop, setPlan, setPose, setTip, activity, viewInset, backSeen, showFallback, mode, root}
  */
 export function createOverlay(h = {}) {
   ensureStyles();
-  // apartments: [{id, name, detail}], h.apt = the one shown, h.pick = show the two cards first (no ?apt= in the link)
-  const apts = h.apartments || [], cur = apts.find(a => a.id === h.apt) || { name: '' };
+  const apts = h.apartments || [], ci = apts.findIndex(a => a.id === h.apt), cur = apts[ci] || { name: '' };
+  const nextApt = apts.length > 1 ? apts[(ci + 1) % apts.length] : null;
   let pick = !!h.pick && apts.length > 1;
   let root = document.getElementById('ui');
   if (!root) { root = document.createElement('div'); root.id = 'ui'; document.body.appendChild(root); }
   root.innerHTML = `
   <div class="aim" aria-hidden="true"></div>
   <div class="tip" aria-live="polite"><b></b><span></span></div>
-  <div class="dock" data-tour-ui>
-    <div class="srow"><div class="steps" role="group"></div>${apts.length > 1 ? `<button class="sw" data-act="switch" aria-label="Switch apartment (now: ${cur.name})">${I.swap}<span>${cur.name}</span></button>` : ''}</div>
-    <div class="info">
-      <div class="map" aria-label="Plan"><canvas></canvas></div>
-      <button class="nb" data-act="prev">${I.prev}</button>
-      <div class="txt" aria-live="polite"><div class="count"></div><div class="cap"></div></div>
-      <button class="nb" data-act="next">${I.next}</button>
+  <div class="hud">
+    <div class="note glass off">
+        <button class="nb" data-act="prev">${I.prev}</button>
+        <div class="txt" aria-live="polite"><div class="count"></div><div class="cap"></div></div>
+        <button class="nb" data-act="next">${I.next}</button>
     </div>
-    <nav class="bar">
-      ${apts.map(a => `<button data-act="apt" data-id="${a.id}" class="b-apt"><b>${a.name}</b><small>${a.detail || ''}</small></button>`).join('')}
-      <button data-act="start" class="b-start"><i>${I.play}</i><span data-k="intro.play"></span></button>
-      <button data-act="explore" class="b-free"><span data-k="intro.free"></span></button>
-      <button data-act="rearrange" class="b-rearr"><i>${I.furnish}</i><span data-k="intro.rearrange"></span></button>
-      <button data-act="play" class="b-play"><i></i><span></span></button>
-      <button data-act="styled" class="b-styled"><i>${I.styled}</i><span></span></button>
-      <button data-act="furnish" class="b-furnish"><i>${I.furnish}</i><span></span><em class="fdot" aria-hidden="true"></em></button>
-      <button data-act="top" class="b-top" aria-pressed="false"><i>${I.top}</i><span data-k="bar.top"></span></button>
-    </nav>
+    <div class="dock glass" data-tour-ui>
+      <div class="sheet" id="ui-sheet">
+        <div class="handle" aria-hidden="true"></div>
+        <div class="strip" role="group"></div>
+        <div class="opts">
+          <button data-act="styled" class="b-styled" aria-pressed="false"><i>${I.styled}</i><span></span></button>
+          ${nextApt ? `<button class="sw" data-act="switch">${I.swap}<span>${t('sheet.switch', { name: nextApt.name })}</span></button>` : ''}
+          <button class="x" data-act="close" aria-label="${t('sheet.close')}">${I.close}</button>
+        </div>
+      </div>
+      <nav class="bar">
+        ${apts.map(a => `<button data-act="apt" data-id="${a.id}" class="b-apt"><b>${a.name}</b><small>${a.detail || ''}</small></button>`).join('')}
+        <button data-act="start" class="b-start"><i>${I.play}</i><span data-k="intro.play"></span></button>
+        <button data-act="explore" class="b-free"><span data-k="intro.free"></span></button>
+        <button data-act="rearrange" class="b-rearr"><i>${I.furnish}</i><span data-k="bar.furnish"></span></button>
+        <button data-act="play" class="b-play"><i></i></button>
+        <button data-act="more" class="b-mid" aria-controls="ui-sheet" aria-expanded="false"><span class="mt"><b></b><span></span></span><span class="steps" aria-hidden="true"></span></button>
+        <button data-act="top" class="b-top" aria-pressed="false"><canvas></canvas></button>
+        <button data-act="furnish" class="b-furnish"><i>${I.furnish}</i><span></span><em class="fdot" aria-hidden="true"></em></button>
+      </nav>
+    </div>
   </div>`;
   const $ = s => root.querySelector(s);
   const q = {
-    steps: $('.steps'), txt: $('.txt'), count: $('.count'), cap: $('.cap'), prev: $('.nb[data-act=prev]'), next: $('.nb[data-act=next]'),
-    play: $('.b-play'), playIcon: $('.b-play i'), playLbl: $('.b-play span'), styledLbl: $('.b-styled span'), furnishLbl: $('.b-furnish span'),
-    map: $('.map'), canvas: $('.map canvas'), tip: $('.tip'), tipName: $('.tip b'), tipDetail: $('.tip span')
+    dock: $('.dock'), note: $('.note'), steps: $('.steps'), strip: $('.strip'), txt: $('.txt'), count: $('.count'), cap: $('.cap'),
+    prev: $('.nb[data-act=prev]'), next: $('.nb[data-act=next]'),
+    play: $('.b-play'), playIcon: $('.b-play i'), mid: $('.b-mid'), midT: $('.mt b'), midN: $('.mt span'),
+    styled: $('.b-styled'), styledLbl: $('.b-styled span'), furnishLbl: $('.b-furnish span'),
+    top: $('.b-top'), canvas: $('.b-top canvas'), tip: $('.tip'), tipName: $('.tip b'), tipDetail: $('.tip span')
   };
-  const SEEN_KEY = 'studio.furnishSeen';
-  let seen = false, tipShown = false;
-  try { seen = localStorage.getItem(SEEN_KEY) === '1'; } catch (e) {}
+  const SEEN_KEY = 'studio.furnishSeen', BACK_KEY = 'studio.backSeen';
+  let seen = false, tipShown = false, backSeen = false;
+  try { seen = localStorage.getItem(SEEN_KEY) === '1'; backSeen = localStorage.getItem(BACK_KEY) === '1'; } catch (e) {}
   let mode = 'intro', styled = false, toastRaw = null, toastTimer = null;
   // guide state, pushed by ui/tour.js every frame (only changes touch the DOM)
   let gs = { index: -1, n: 0, playing: false, gliding: false, done: false, titles: [], captions: [], progress: 0, away: false };
-  let gKey = '', stepEls = [], fills = [], shownProg = -1;
+  let gKey = '', segs = [], fills = [], chips = [], shownProg = -1;
+  let showUntil = 0, showTimer = 0;   // the caption card's own clock (stop caption, explore hint, tour done)
 
-  const hintText = () => t(matchMedia('(pointer:coarse)').matches ? 'hint.touch' : 'hint.desktop');
+  const hintText = () => t(coarse() ? 'hint.touch' : 'hint.desktop');
+  const now = () => performance.now();
+  function showFor(ms) {
+    showUntil = now() + ms; clearTimeout(showTimer);
+    showTimer = setTimeout(() => { infoKey = null; renderInfo(); }, ms + 20);
+  }
 
-  /** [eyebrow, caption, soft] for the info line: toast > done > exploring > stop caption > explore hint */
+  /** what the caption card says: [eyebrow, text, soft, nav] or null (card hidden) */
   function infoParts() {
-    const i = gs.index, title = gs.titles[i] || '';
-    if (mode === 'intro' && pick) return [t('pick.eyebrow'), toastRaw || t('pick.lead'), false];
-    if (mode === 'intro') return [t('intro.eyebrow'), toastRaw || t('intro.lead', { n: gs.n }), false];
-    const top = i < 0 ? t('guide.explore') : gs.done ? t('guide.doneTop') : t('guide.stop', { i: i + 1, n: gs.n, title });
-    if (toastRaw) return [top, toastRaw, false];
-    if (i < 0) return [top, hintText(), true];
-    if (gs.done) return [top, t('guide.done'), false];
-    if (gs.away) return [top, t('guide.away', { title }), true];
-    return [top, gs.captions[i] || '', false];
+    const i = gs.index, live = now() < showUntil;
+    if (mode === 'intro' && pick) return [t('pick.eyebrow'), toastRaw || t('pick.lead'), false, false];
+    if (mode === 'intro') return ['', toastRaw || t('intro.lead', { n: gs.n }), false, false];
+    if (mode !== 'visit') return null;
+    if (toastRaw) return ['', toastRaw, false, false];
+    if (i < 0) return live ? ['', hintText(), true, false] : null;
+    if (gs.done) return live ? [t('guide.doneTop'), t('guide.done'), false, false] : null;
+    if (gs.gliding || gs.away || !live) return null;
+    return ['', gs.captions[i] || '', false, true];
   }
   // a short cross-fade whenever the text changes, so a new stop reads as a new line rather than a flicker
   let infoKey = null, fadeT = 0;
   function renderInfo() {
-    const p = infoParts(), k = p.join('\u0001');
+    const p = infoParts(), k = p ? p.join('\u0001') : '';
     if (k === infoKey) return;
-    const first = infoKey === null;
+    const first = infoKey === null || q.note.classList.contains('off');
     infoKey = k; clearTimeout(fadeT);
+    if (!p) { q.note.classList.add('off'); return; }
     const write = () => {
       q.count.textContent = p[0]; q.count.style.display = p[0] ? '' : 'none';
       q.cap.textContent = p[1]; q.cap.classList.toggle('soft', p[2]);
-      q.txt.style.opacity = '1';
+      if (p[3]) q.note.dataset.nav = ''; else delete q.note.dataset.nav;
+      q.txt.style.opacity = '1'; q.note.classList.remove('off');
     };
     if (first || reducedMotion()) return write();
     q.txt.style.opacity = '0'; fadeT = setTimeout(write, 150);
   }
 
   function buildSteps() {
-    q.steps.textContent = '';
-    stepEls = gs.titles.map((title, k) => {
+    q.steps.textContent = ''; q.strip.textContent = '';
+    segs = gs.titles.map(() => { const s = document.createElement('i'); s.appendChild(document.createElement('b')); q.steps.appendChild(s); return s; });
+    fills = segs.map(s => s.firstChild);
+    chips = gs.titles.map((title, k) => {
       const b = document.createElement('button');
       b.dataset.act = 'step'; b.dataset.i = k;
       b.setAttribute('aria-label', t('guide.stepLabel', { i: k + 1, title }));
-      b.title = (k + 1) + ' · ' + title;
-      b.innerHTML = '<i><b></b></i>';
-      q.steps.appendChild(b); return b;
+      b.innerHTML = `<em></em><span></span>`; b.firstChild.textContent = k + 1; b.lastChild.textContent = title;
+      q.strip.appendChild(b); return b;
     });
-    fills = stepEls.map(b => b.querySelector('b'));
-    q.steps.setAttribute('aria-label', t('guide.steps'));
+    q.strip.setAttribute('aria-label', t('guide.steps'));
   }
-  /** done stops full gold, the current one highlighted and filling with the dwell, the rest empty */
+  /** done stops full gold, the current one filling with the dwell, the rest empty */
   function paintSteps() {
     const { index: i, done, progress } = gs;
-    stepEls.forEach((el, k) => {
-      const cur = !done && k === i;
-      el.classList.toggle('cur', cur);
-      if (cur) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
-      fills[k].style.transform = `scaleX(${done || k < i ? 1 : cur ? progress : 0})`;
+    segs.forEach((el, k) => {
+      const c = !done && k === i;
+      el.classList.toggle('cur', c);
+      fills[k].style.transform = `scaleX(${done || k < i ? 1 : c ? progress : 0})`;
+      chips[k].classList.toggle('cur', c);
+      if (c) chips[k].setAttribute('aria-current', 'step'); else chips[k].removeAttribute('aria-current');
     });
     shownProg = progress;
   }
   function renderGuide() {
-    root.dataset.guide = gs.index < 0 ? 'off' : 'on';
-    q.prev.disabled = gs.index <= 0 && !gs.away;
-    q.next.disabled = gs.done;
-    q.playIcon.innerHTML = gs.playing ? I.pause : I.play;
-    q.playLbl.textContent = t(gs.playing ? 'bar.pause' : gs.done ? 'bar.replay' : 'bar.play');
-    if (gs.done) root.dataset.done = ''; else delete root.dataset.done;
-    q.play.classList.toggle('on', gs.playing); q.play.classList.toggle('go', !gs.playing && !gs.done);
+    const i = gs.index, title = gs.titles[i] || '';
+    root.dataset.guide = i < 0 ? 'off' : 'on';
+    q.prev.disabled = i <= 0;
+    q.next.disabled = gs.done || i >= gs.n - 1;
+    q.playIcon.innerHTML = gs.playing ? I.pause : gs.done ? I.replay : I.play;
+    q.play.setAttribute('aria-label', t(gs.playing ? 'bar.pause' : gs.done ? 'bar.replay' : 'bar.play'));
+    q.play.classList.toggle('go', !gs.playing && !gs.done);
+    if (gs.done) { root.dataset.done = ''; setSlim(false); } else delete root.dataset.done;
+    q.midT.textContent = gs.done ? t('guide.doneTop') : (i < 0 || gs.away) ? t('guide.explore') : title;
+    q.midN.textContent = i < 0 || gs.done ? '' : t('pill.count', { i: i + 1, n: gs.n });
+    q.mid.setAttribute('aria-label', t('sheet.open'));
     paintSteps(); renderInfo();
   }
 
   function refresh() {
     root.querySelectorAll('[data-k]').forEach(el => { if (el.dataset.k) el.textContent = t(el.dataset.k); });
     q.prev.setAttribute('aria-label', t('tour.prev')); q.next.setAttribute('aria-label', t('tour.next'));
+    q.top.setAttribute('aria-label', t('bar.top'));
     q.styledLbl.textContent = t(styled ? 'bar.styled' : 'bar.asis');
+    q.styled.classList.toggle('on', styled); q.styled.setAttribute('aria-pressed', styled ? 'true' : 'false');
     q.furnishLbl.textContent = t('bar.furnish');
-    $('.b-styled').classList.toggle('on', styled);
-    renderGuide(); drawMap();
+    infoKey = null; renderGuide(); drawMap();
+  }
+
+  // ---- capsule and sheet
+  let slim = false, slimT = 0, lastAct = 0, sheet = false;
+  function setSlim(on) {
+    clearTimeout(slimT); slimT = 0;
+    on = !!on && mode === 'visit' && !sheet && !gs.done && !root.hasAttribute('data-top');
+    if (on === slim) return;
+    slim = on; if (on) root.dataset.slim = ''; else delete root.dataset.slim;
+  }
+  function setSheet(on) {
+    sheet = !!on && mode === 'visit';
+    if (sheet) { setSlim(false); root.dataset.sheet = ''; } else delete root.dataset.sheet;
+    q.mid.setAttribute('aria-expanded', sheet ? 'true' : 'false');
+    if (sheet) { const c = chips[Math.max(0, gs.index)]; if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); }
   }
 
   function markSeen() {
@@ -254,32 +315,44 @@ export function createOverlay(h = {}) {
   }
   if (seen) root.dataset.seen = '';
 
+  // swipe the pill up: the sheet; down: closed. A swipe never also counts as a tap
+  let sw = null, swallow = false;
+  q.dock.addEventListener('pointerdown', e => { sw = { y: e.clientY, x: e.clientX, id: e.pointerId, inStrip: !!e.target.closest('.strip') }; });
+  q.dock.addEventListener('pointerup', e => {
+    const s = sw; sw = null; if (!s || s.id !== e.pointerId || mode !== 'visit') return;
+    const dy = e.clientY - s.y, dx = e.clientX - s.x;
+    if (Math.abs(dy) < 24 || Math.abs(dy) < Math.abs(dx) || s.inStrip) return;
+    swallow = true; setTimeout(() => { swallow = false; }, 350);
+    setSheet(dy < 0);
+  });
+  q.dock.addEventListener('pointercancel', () => { sw = null; });
+
   root.addEventListener('click', e => {
+    if (swallow) { swallow = false; return; }
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const a = b.dataset.act;
+    if (slim && q.dock.contains(b)) { setSlim(false); if (a === 'more') return; }   // the first tap on the capsule opens the pill
     if (a === 'apt') {   // first screen: the shown apartment just goes on; the other one reloads with ?apt=
       if (b.dataset.id === h.apt) { pick = false; delete root.dataset.pick; infoKey = null; renderInfo(); h.onPickApt && h.onPickApt(b.dataset.id, false); }
       else h.onPickApt && h.onPickApt(b.dataset.id, true);
       return;
     }
+    if (a === 'more') { setSheet(!sheet); return; }
+    if (a === 'close') { setSheet(false); return; }
     if (a === 'switch') { h.onSwitchApt && h.onSwitchApt(); return; }
     if (a === 'rearrange') { markSeen(); api.setMode('visit'); h.onFurnish && h.onFurnish(); }
     else if (a === 'start') { api.setMode('visit'); h.onStart && h.onStart(0); }
-    else if (a === 'explore') { api.setMode('visit'); (h.onExplore || h.onFree || (() => {}))(); }
+    else if (a === 'explore') { api.setMode('visit'); showFor(HINT_MS); infoKey = null; renderInfo(); (h.onExplore || h.onFree || (() => {}))(); }
     else if (a === 'play') h.onPlay && h.onPlay();
-    else if (a === 'step') {
-      const i = +b.dataset.i;
-      if (mode === 'intro') { api.setMode('visit'); h.onStart && h.onStart(i); }   // a stop tapped on the first screen starts the visit there
-      else h.onStep && h.onStep(i);
-    }
+    else if (a === 'step') { setSheet(false); h.onStep && h.onStep(+b.dataset.i); }
     else if (a === 'prev') h.onPrev && h.onPrev();
     else if (a === 'next') h.onNext && h.onNext();
     else if (a === 'styled') { api.setStyled(!styled); h.onStyled && h.onStyled(styled); api.toast(t(styled ? 'toast.styledOn' : 'toast.styledOff')); }
-    else if (a === 'furnish') { markSeen(); h.onFurnish && h.onFurnish(); }
-    else if (a === 'top') h.onTop && h.onTop();
+    else if (a === 'furnish') { setSheet(false); markSeen(); h.onFurnish && h.onFurnish(); }
+    else if (a === 'top') { setSheet(false); h.onTop && h.onTop(); }
   });
 
-  // ---- minimap
+  // ---- minimap (inside the round Top view button: the plan is drawn inside the circle)
   const m0 = h.map || { w: 2.5, d: 4.2 };   // plan size from the apartment data (room.json meta.map)
   let plan = { w: m0.w, d: m0.d, rects: [], doors: [] }, pose = { x: m0.w / 2, z: m0.d * 0.9, yaw: 0 };
   function drawMap() {
@@ -287,7 +360,7 @@ export function createOverlay(h = {}) {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     if (c.width !== Math.round(r.width * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
     const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.width, r.height);
-    const pad = 4, s = Math.min((r.width - pad * 2) / plan.w, (r.height - pad * 2) / plan.d);
+    const pad = 8, s = Math.min((r.width - pad * 2) / plan.w, (r.height - pad * 2) / plan.d);
     const ox = (r.width - plan.w * s) / 2, oy = (r.height - plan.d * s) / 2;
     const X = x => ox + x * s, Z = z => oy + z * s;
     g.fillStyle = 'rgba(246,242,234,.07)'; g.fillRect(X(0), Z(0), plan.w * s, plan.d * s);
@@ -297,12 +370,19 @@ export function createOverlay(h = {}) {
     g.strokeStyle = 'rgba(200,146,90,.95)'; g.lineWidth = 1.8;
     plan.doors.forEach(d => { g.beginPath(); g.moveTo(X(d.x1), Z(d.z1)); g.lineTo(X(d.x2), Z(d.z2)); g.stroke(); });
     // view cone: yaw 0 looks -z (up), positive yaw turns left
-    const px = X(pose.x), pz = Z(pose.z), a = -Math.PI / 2 - pose.yaw, L = Math.max(14, s * 1.1), half = 0.55;
+    const px = X(pose.x), pz = Z(pose.z), a = -Math.PI / 2 - pose.yaw, L = Math.max(12, s * 1.1), half = 0.55;
     const gr = g.createRadialGradient(px, pz, 0, px, pz, L); gr.addColorStop(0, 'rgba(200,146,90,.75)'); gr.addColorStop(1, 'rgba(200,146,90,0)');
     g.fillStyle = gr; g.beginPath(); g.moveTo(px, pz); g.arc(px, pz, L, a - half, a + half); g.closePath(); g.fill();
-    g.fillStyle = '#C8925A'; g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.beginPath(); g.arc(px, pz, 3.2, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#C8925A'; g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.beginPath(); g.arc(px, pz, 3, 0, 7); g.fill(); g.stroke();
   }
-  addEventListener('resize', drawMap);
+
+  // ---- the band at the bottom the controls cover: the renderer lifts the view centre above it
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+  root.appendChild(probe);
+  function viewInset() { return mode === 'furnish' ? 0 : Math.round(PILL_H + GAP + probe.offsetHeight); }
+  function syncInset() { document.documentElement.style.setProperty('--view-inset', viewInset() + 'px'); }
+  addEventListener('resize', () => { syncInset(); drawMap(); });
 
   const api = {
     root,
@@ -312,30 +392,51 @@ export function createOverlay(h = {}) {
      * Cheap to call every frame: the DOM changes only when the state does; the dwell fill updates alone.
      */
     setGuide(s) {
+      const was = gs;
       gs = { ...gs, ...s };
-      if (gs.titles.length !== stepEls.length) { buildSteps(); gKey = ''; }
+      if (gs.titles.length !== segs.length) { buildSteps(); gKey = ''; }
       if (!seen && !tipShown && mode === 'visit' && gs.index >= 2) { tipShown = true; api.toast(t('toast.furnishTip'), 4000); }
+      // the step-back gesture is invisible: say it once, on the caption card, when the first stop is reached (touch only)
+      else if (!backSeen && mode === 'visit' && gs.index >= 0 && !gs.gliding && coarse()) { api.backSeen(); api.toast(t('hint.back'), 4500); }
       const key = [gs.index, gs.n, gs.playing, gs.gliding, gs.done, gs.away].join('|');
-      if (key !== gKey) { gKey = key; renderGuide(); return; }
+      if (key !== gKey) {
+        gKey = key;
+        // a new arrival (or the end) starts the caption card's clock
+        if ((gs.done && !was.done) || (!gs.gliding && gs.index >= 0 && (was.gliding || was.index !== gs.index))) showFor(gs.done ? DONE_MS : CAP_MS);
+        renderGuide(); return;
+      }
       const i = gs.index;
       if (!gs.done && fills[i] && Math.abs(gs.progress - shownProg) > 0.002) { fills[i].style.transform = `scaleX(${gs.progress})`; shownProg = gs.progress; }
     },
     setMode(m) {
       mode = m; root.dataset.mode = m; document.documentElement.dataset.mode = m;
-      refresh();
+      if (m !== 'visit') { setSheet(false); setSlim(false); }
+      syncInset(); refresh();
     },
     toast(str, ms = 2600) {
       toastRaw = str; renderInfo();
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastRaw = null; renderInfo(); }, ms);
     },
-    /** top view on/off: lights the dock button and hides the aim dot and name tag */
-    setTop(on) { $('.b-top').classList.toggle('on', !!on); $('.b-top').setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) root.dataset.top = ''; else delete root.dataset.top; },
+    /** the visitor walks or looks (controls' user-look / user-move): after SLIM_MS of it the pill becomes the capsule */
+    activity() {
+      if (mode !== 'visit' || sheet || slim) return;
+      const n = now();
+      if (n - lastAct > 1500) { clearTimeout(slimT); slimT = 0; }   // a new stretch of walking or looking
+      lastAct = n;
+      if (!slimT) slimT = setTimeout(() => { slimT = 0; if (now() - lastAct < 1500) setSlim(true); }, SLIM_MS);
+    },
+    /** px at the bottom of the canvas the controls cover (the renderer lifts the view centre above it) */
+    viewInset,
+    /** top view on/off: lights the plan button and hides the aim dot and name tag */
+    setTop(on) { q.top.classList.toggle('on', !!on); q.top.setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) { root.dataset.top = ''; setSlim(false); } else delete root.dataset.top; },
     setStyled(on) { styled = !!on; refresh(); },
+    /** the step-back tip has been shown, or the visitor already pinched back: never show it again */
+    backSeen() { backSeen = true; try { localStorage.setItem(BACK_KEY, '1'); } catch (e) {} },
     /** plan: {w, d, rects:[{x1,z1,x2,z2}], doors:[{x1,z1,x2,z2}]} in metres. */
     setPlan(p) { plan = { w: p.w ?? m0.w, d: p.d ?? m0.d, rects: p.rects || [], doors: p.doors || [] }; drawMap(); },
     /** pose: {x, z, yaw}; cheap, call every frame (redraws at most ~15 Hz). */
     setPose(p) {
-      pose = p; const n = performance.now();
+      pose = p; const n = now();
       if (n - (api._mt || 0) > 66) { api._mt = n; drawMap(); }
     },
     /** name tag: setTip({name, detail}, x, y) at canvas pixel x,y (tag sits above the point); setTip(null) hides */
@@ -352,7 +453,7 @@ export function createOverlay(h = {}) {
   };
   root.dataset.mode = 'intro'; document.documentElement.dataset.mode = 'intro';
   if (pick) root.dataset.pick = '';
-  refresh();
+  syncInset(); refresh();
   requestAnimationFrame(drawMap);
   return api;
 }

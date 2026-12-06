@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.8.0 - 2026-12-06
+- New immersive layout (designed with Mo's design skills, inspired by Juice): the 3D fills the screen and the controls live in one floating glass pill (772 of 844 px clear on a phone, was 703). The pill shrinks to a capsule after 3 s of walking or looking; caption cards fade in at stops and out again. Swipe the pill up for stops, Styled and the apartment switch.
+- Step back: pinch to zoom fully out, then keep pinching to walk backward. Same wall collision; a one-time tip explains it.
+- Design audit fixes: captions fit 2 lines with all numbers kept, 44 px touch targets, larger text, "Explore" and "Furnish" used everywhere, picker without the empty band, top-view hint for an empty flat, slightly narrower portrait view (less ceiling), the finger ring waits 120 ms.
+- Furnish plan: the 1-Bedroom kitchen is labelled once.
+
 ## v1.7.0 - 2026-12-06
 - New apartment: **1-Bedroom** (living room 3.7 x 5.0 m with L kitchen, bedroom 3.6 x 5.0 m with the bathroom in the north-east corner, small corridor, tall windows, 2 ACs). It starts empty: add pieces from the same 16-piece library in Furnish, then take the 8-stop tour.
 - Start screen asks "Studio or 1-Bedroom". A small switch chip in the dock changes apartment. `?apt=studio|onebed` opens one directly. Each apartment has its own saved layout, and share links carry the apartment.

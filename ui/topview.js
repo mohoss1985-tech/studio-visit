@@ -23,10 +23,10 @@ export function createTopView(o) {
   let k = 0, goal = 0, hidden = [], sig = '';          // k: 0 = first person, 1 = top
   const cx = (B.x1 + B.x2) / 2, cz = (B.z1 + B.z2) / 2;
 
-  // ---- overlay layer: SVG for lines + view cone, HTML pills for the numbers (13 px). Sits above the canvas only, never the dock.
+  // ---- overlay layer: SVG for lines + view cone, HTML pills for the numbers (14 px). The numbers sit above the floating controls.
   const layer = document.createElement('div');
   layer.setAttribute('aria-hidden', 'true');
-  layer.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:var(--dock-h);pointer-events:none;opacity:0;transition:opacity .25s;overflow:hidden';
+  layer.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:var(--view-inset,0px);pointer-events:none;opacity:0;transition:opacity .25s;overflow:hidden';
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '100%'); svg.setAttribute('height', '100%');
   svg.style.cssText = 'position:absolute;left:0;top:0';
@@ -72,7 +72,7 @@ export function createTopView(o) {
     gaps = computeGaps(); pills.forEach(p => p.el.remove()); pills = [];
     for (const g of gaps) {
       const el = document.createElement('div'); el.textContent = Math.round(g.g * 100) + ' cm';
-      el.style.cssText = 'position:absolute;left:0;top:0;padding:1px 6px;border-radius:999px;font:600 13px/1.25 Inter,system-ui,sans-serif;color:#F6F2EA;' +
+      el.style.cssText = 'position:absolute;left:0;top:0;padding:1px 6px;border-radius:999px;font:600 14px/1.25 Inter,system-ui,sans-serif;color:#F6F2EA;' +
         'background:rgba(18,16,14,.82);border:1px solid rgba(200,146,90,.7);white-space:nowrap;will-change:transform';
       layer.appendChild(el); pills.push({ el, g, show: true });
     }
@@ -109,7 +109,10 @@ export function createTopView(o) {
     const hh0 = h0 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom;
     const h = h0 * Math.pow(H_TOP / h0, e), hh = lerp(hh0, hhT, e);
     top.aspect = aspect; top.zoom = 1;
-    top.fov = THREE.MathUtils.radToDeg(2 * Math.atan(hh / h)); top.updateProjectionMatrix();
+    top.fov = THREE.MathUtils.radToDeg(2 * Math.atan(hh / h));
+    // same shifted centre as the first-person camera: the framed room sits above the floating controls
+    const v = camera.view;
+    if (v && v.enabled) top.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX, v.offsetY, v.width, v.height); else { top.clearViewOffset(); top.updateProjectionMatrix(); }
     top.position.set(lerp(camera.position.x, cx, e), h, lerp(camera.position.z, cz, e));
     top.rotation.set(lerp(camera.rotation.x, -Math.PI / 2, e), camera.rotation.y + wrap(0 - camera.rotation.y) * e, 0);
   }
@@ -130,7 +133,7 @@ export function createTopView(o) {
       if (goal === 1) return;
       o.tour.pause(true); controls.setPose({});   // autoplay waits; a walk in progress stops where it is
       goal = 1; controls.enabled = false; hideCeilings(true); rebuild(); sig = sigNow();
-      o.overlay.setTop(true); o.overlay.toast(t('top.hint'), 5000);
+      o.overlay.setTop(true); o.overlay.toast(t(gaps.length ? 'top.hint' : 'top.hintEmpty'), 5000);
       R.setCamera(top);
       if (reduced()) k = 1; pose();
     },

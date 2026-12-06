@@ -311,7 +311,9 @@ export function createFurnish(opts) {
     g.stroke();
     // walls, kitchen, bathroom
     area.solids.forEach(f => rectPath(f, f.id === 'wall' ? '#5B5247' : 'rgba(246,242,234,.13)', null, 0, 0));
-    area.solids.filter(f => f.id !== 'wall').forEach(f => {
+    // one name per kind: an L kitchen is two runs but one "Kitchen" (the longer run carries it)
+    const named = {}; area.solids.filter(f => f.id !== 'wall').forEach(f => { const A = (f.x2 - f.x1) * (f.z2 - f.z1), o = named[f.id]; if (!o || A > (o.x2 - o.x1) * (o.z2 - o.z1)) named[f.id] = f; });
+    Object.values(named).forEach(f => {
       const x = Math.min(Math.max((f.x1 + f.x2) / 2, VIEW.x1 + 0.3), VIEW.x2 - 0.3), z = (f.z1 + f.z2) / 2; if (f.x1 > VIEW.x2 - 0.3) return;
       const [px, pz] = w2s(x, z); text(f.id === 'kitchen' ? 'Kitchen' : 'Bathroom', px, pz, 'rgba(246,242,234,.5)');
     });

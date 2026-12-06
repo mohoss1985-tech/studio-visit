@@ -65,17 +65,22 @@ export function createRenderer(canvas) {
   };
 
   // ---- resize
-  let W = 0, H = 0;
+  // The canvas fills the screen; the floating controls cover a band at the bottom (inset, px). The projection is shifted
+  // so the view's centre (and the aim dot) sits in the middle of the part above that band, and the field of view is
+  // measured on that visible part: the room looks the same as on a canvas that stopped at the controls.
+  let W = 0, H = 0, inset = 0, lastInset = -1;
   function resize(force) {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
-    if (!force && w === W && h === H) return;
-    W = w; H = h;
+    if (!force && w === W && h === H && inset === lastInset) return;
+    W = w; H = h; lastInset = inset;
     renderer.setSize(w, h, false);
-    const aspect = w / Math.max(h, 1);
+    const ins = Math.max(0, Math.min(inset, h * 0.4)), hv = Math.max(h - ins, 1);
+    const aspect = w / hv;
     camera.aspect = aspect;
     // portrait phones need a taller vertical fov so the room does not feel like a tunnel
-    camera.fov = aspect >= 1 ? 66 : 66 + 18 * Math.min(1, (1 - aspect) / 0.5);
+    camera.fov = aspect >= 1 ? 66 : 66 + 10 * Math.min(1, (1 - aspect) / 0.5);
+    if (ins > 0) camera.setViewOffset(w, hv, 0, 0, w, h); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
   let ro = null;
@@ -118,6 +123,10 @@ export function createRenderer(canvas) {
     setCamera(c) { activeCam = c || camera; },
     onFrame(cb) { frameCbs.push(cb); return () => { const i = frameCbs.indexOf(cb); if (i >= 0) frameCbs.splice(i, 1); }; },
     resize: () => resize(true),
+    /** px of the canvas bottom covered by the floating controls (0 = none). */
+    setViewInset(px) { px = Math.max(0, Math.round(px || 0)); if (px !== inset) { inset = px; resize(true); } },
+    /** the view centre (aim point) in normalised device coordinates: y > 0 when the controls cover the bottom */
+    get viewCenterY() { return H ? Math.min(inset, H * 0.4) / H : 0; },
     dispose() {
       renderer.setAnimationLoop(null);
       if (ro) ro.disconnect();

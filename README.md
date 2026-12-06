@@ -53,17 +53,18 @@ Walk into the studio before moving in. You see it at eye height, at its real siz
 |---|---|---|
 | **Guided tour** (9 stops, a caption at each) | Tap **Start the visit**, or **▶ Play tour** | Same |
 | Pause or continue the tour | **⏸ Pause** / **▶ Play tour** | Same |
-| Jump to any stop | Tap a step in the **steps bar**, or **‹ ›** | Same |
+| Jump to any stop | Swipe the pill up (or tap the stop name) and pick a stop, or **‹ ›** on the caption card | Same |
 | Look around | Drag anywhere. The tour keeps going and waits for you | Drag with the mouse |
 | Walk | Tap the floor where you want to go. The tour pauses on its stop | Click the floor, or `W` `A` `S` `D` / arrows |
 | **See the spacing** | Tap **Top view**: the room from above, with the gap in cm between each piece. Tap the floor to go back down there | Same |
 | **Zoom in / out** | Pinch with two fingers | Mouse wheel, or `+` `-` `0` |
+| **Step back** | Pinch to zoom fully out, then keep pinching: you walk backward (walls still stop you) | `S` or `↓` |
 | See what something is | Point the small dot at it: a name tag shows its name and size | Same |
 | Open doors, wardrobes, the fridge, kitchen cabinets, the window | Tap a glowing dot: that door opens, and stops where the bed or a wall would stop it. Sliding doors slide aside | Click the glowing dots |
 
 There is one mode: the tour is a guide you can follow, pause or leave at any time, and it always resumes from the stop you were at.
 
-The small plan in the bottom bar shows where you are and which way you face.
+The 3D fills the whole screen. One small glass pill at the bottom holds the controls; it shrinks to a capsule while you walk, and captions fade in at each stop then fade out. The small plan in the pill shows where you are; tap it for Top view.
 
 ## Furnish: rearrange the room
 

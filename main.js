@@ -15,7 +15,7 @@ import { createOverlay } from './ui/overlay.js';
 import { createTour, loadStops } from './ui/tour.js';
 import { createFurnish, restoreLayout } from './ui/furnish.js';
 import { layoutApartment } from './ui/place.js';
-import { setStrings } from './ui/i18n.js';
+import { setStrings, t } from './ui/i18n.js';
 import { createTopView } from './ui/topview.js';
 
 const getJSON = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
@@ -142,8 +142,13 @@ async function boot() {
   };
   tour = createTour({ controls, overlay, stops, openers: openerByName });
   // looking around never stops the guide (its dwell waits); walking pauses autoplay and keeps the stop
-  controls.on('user-look', () => tour.onUserInput('look'));
-  controls.on('user-move', () => tour.onUserInput('move'));
+  controls.on('user-look', () => { tour.onUserInput('look'); overlay.activity(); });
+  controls.on('user-move', () => { tour.onUserInput('move'); overlay.activity(); });
+  // the canvas fills the screen; the floating controls cover a band at the bottom: lift the view centre above it
+  const syncInset = () => R.setViewInset(overlay.viewInset());
+  syncInset(); addEventListener('resize', syncInset);
+  controls.on('pinch-back', () => overlay.backSeen());
+  controls.on('back-blocked', () => overlay.toast(t('toast.backBlocked'), 2000));
   const planInfo = () => ({ w: (meta.map || {}).w ?? 5.0, d: (meta.map || {}).d ?? 5.0, rects: [...room.fixed.filter(r => r.id !== 'wall'), ...furnRects()], doors: room.doorZones });
   overlay.setPlan(planInfo());
   // top view: rise above the main room, show the gaps between pieces (footprints + wall rects), tap the floor to drop down
@@ -158,8 +163,8 @@ async function boot() {
     floors: plan.floors.map(f => ({ x1: f.r[0], z1: f.r[1], x2: f.r[2], z2: f.r[3] })),   // the real L-shaped floor: hard placement rules read it
     getObject: id => objs[id] && objs[id].group, ceilingHeight: room.ceiling,
     onCamera: c => R.setCamera(c), toast: s => overlay.toast(s),
-    onEnter: () => { controls.enabled = false; overlay.setMode('furnish'); },
-    onExit: () => { controls.enabled = true; overlay.setMode('visit'); },
+    onEnter: () => { controls.enabled = false; overlay.setMode('furnish'); syncInset(); },
+    onExit: () => { controls.enabled = true; overlay.setMode('visit'); syncInset(); },
     // "Walk this layout": first person at the entrance, looking into the room, with the new furniture already in the collider
     onWalk: () => { topv.off(true); tour.pause(true); controls.setPose(room.anchors.entrance); overlay.toast('Walking your layout. Open Furnish to change it.', 3600); },
     onChange: lay => { lay.forEach(apply); Object.values(objs).forEach(a => boxes.delete(a.group)); collider.set(walkRects()); refreshDoors(); overlay.setPlan(planInfo()); R.renderer.shadowMap.needsUpdate = true; },
@@ -193,6 +198,7 @@ async function boot() {
     gazeT += dt;
     if (gazeT > 0.12) {
       gazeT = 0;
+      C0.y = R.viewCenterY;   // the aim dot: the centre of the view above the floating controls
       gaze.setFromCamera(C0, camera);
       let hit = null;
       for (const h of gaze.intersectObjects(pickables, true)) {
@@ -206,7 +212,8 @@ async function boot() {
     tipV.set((b.min.x + b.max.x) / 2, Math.min(b.max.y, room.ceiling - 0.15) + 0.05, (b.min.z + b.max.z) / 2).project(camera);
     if (tipV.z > 1) { overlay.setTip(null); return; }
     const W = cv.clientWidth, H = cv.clientHeight;
-    const x = THREE.MathUtils.clamp((tipV.x + 1) / 2 * W, 90, W - 90), y = THREE.MathUtils.clamp((1 - tipV.y) / 2 * H, 52, H * 0.5 - 14);
+    const aimY = H * (1 - R.viewCenterY) / 2;
+    const x = THREE.MathUtils.clamp((tipV.x + 1) / 2 * W, 90, W - 90), y = THREE.MathUtils.clamp((1 - tipV.y) / 2 * H, 52, aimY - 14);
     overlay.setTip(tipObj.userData.tip, x, y);
   }
 
