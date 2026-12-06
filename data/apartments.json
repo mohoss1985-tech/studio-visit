@@ -1,0 +1,4 @@
+[
+ { "id": "studio", "name": "Studio", "detail": "One room, kitchen, shower" },
+ { "id": "onebed", "name": "1-Bedroom", "detail": "Living room, bedroom, bath" }
+]

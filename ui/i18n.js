@@ -3,6 +3,8 @@
 export const STR = {
   'brand': 'Studio visit',
   'intro.eyebrow': 'Walk in before you move in',
+  'pick.eyebrow': 'Choose an apartment',
+  'pick.lead': 'Pick one to walk through or furnish.',
   'intro.title': 'Start the visit',
   'intro.play': 'Start the visit',
   'intro.free': 'Explore on my own',
@@ -72,6 +74,9 @@ export const STR = {
   'err.generic': 'Something went wrong. Please reload.',
   'tour.skip': 'Skip'
 };
+
+/** apartment-specific text (room.json meta), e.g. setStrings({'guide.done': '...'}) */
+export function setStrings(o) { for (const k in o || {}) if (typeof o[k] === 'string') STR[k] = o[k]; }
 
 /** t('key', {n: 5}) -> string (falls back to the key). */
 export function t(key, vars) {

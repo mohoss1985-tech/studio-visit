@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.7.0 - 2026-12-06
+- New apartment: **1-Bedroom** (living room 3.7 x 5.0 m with L kitchen, bedroom 3.6 x 5.0 m with the bathroom in the north-east corner, small corridor, tall windows, 2 ACs). It starts empty: add pieces from the same 16-piece library in Furnish, then take the 8-stop tour.
+- Start screen asks "Studio or 1-Bedroom". A small switch chip in the dock changes apartment. `?apt=studio|onebed` opens one directly. Each apartment has its own saved layout, and share links carry the apartment.
+- Movement: the eye now keeps at least 28 cm from walls, kitchen and open door leaves. Tap-to-walk finds a path around walls and through doors instead of stalling against them, and open doors are solid.
+- Studio: AC now shows on the wall (it was placed twice its height, above the ceiling). Floor tiles are 60 x 60 cm in both apartments.
+- Data moved to data/studio/ and data/onebed/. Windows, ACs and kitchen runs can be lists.
+
 ## v1.6.1 - 2026-12-05
 - Furnish library cards: names wrap onto at most 2 lines then end with an ellipsis, and the size "W x H x D cm" sits on its own smaller, muted line. No more cut-off text such as "BERGSBO sliding doors".
 - Cards are wider (134 px) with even padding and a clear order: icon, name, size, action. Tap targets stay well above 44 px. Size and action line up across all cards.

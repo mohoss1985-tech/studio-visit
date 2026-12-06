@@ -35,6 +35,18 @@ Walk into the studio before moving in. You see it at eye height, at its real siz
 
 **The result:** anyone the author shares the link with can walk through the studio from WhatsApp, see the L couch on the left as you come in, and try other layouts in Furnish.
 
+### Why a 1-Bedroom too (v1.7.0)
+
+**To have different options.** The app now opens with a choice: **Studio** or **1-Bedroom**. Both flats are in the same building and use the same furniture, so you can compare them side by side.
+
+- **The 1-Bedroom:**
+  - Living room 3.7 × 5.0 m with an L-shaped kitchen.
+  - Bedroom 3.6 × 5.0 m with the bathroom in its corner.
+  - A small entrance corridor, tall windows and two ACs.
+- **How it was built:** AI agents read two walkthrough videos frame by frame and drew a floor plan. The author corrected it (the bathroom is on the north side) and approved it before anything was built in 3D.
+- **It starts empty:** you add pieces from the same 16-piece furniture library, then take the tour.
+- **Direct links:** `?apt=studio` or `?apt=onebed` opens one apartment directly. Each apartment keeps its own saved layout.
+
 ## How to use it
 
 | What you want | On a phone | On a laptop |

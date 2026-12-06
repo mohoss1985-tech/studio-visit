@@ -1,0 +1,103 @@
+{
+ "_yaw": "0 looks -z, positive turns left (main.js adds PI for controls)",
+ "stops": [
+  {
+   "id": "door",
+   "title": "Entrance",
+   "x": 3.1,
+   "z": 6.3,
+   "yaw": 0,
+   "pitch": -0.03,
+   "dwell": 3,
+   "caption": {
+    "en": "You come in through a short corridor, 1.2 m wide."
+   }
+  },
+  {
+   "id": "living",
+   "title": "Living room",
+   "x": 3.1,
+   "z": 4.6,
+   "yaw": 0.45,
+   "pitch": -0.08,
+   "dwell": 4,
+   "caption": {
+    "en": "The living room opens ahead: 3.7 x 5 m, the window at the far end."
+   }
+  },
+  {
+   "id": "kitchen",
+   "title": "Kitchen",
+   "x": 2.6,
+   "z": 3.3,
+   "yaw": 1.75,
+   "pitch": -0.12,
+   "dwell": 5,
+   "caption": {
+    "en": "An L-shaped kitchen: fridge, hob, sink in the corner, space for a washer."
+   }
+  },
+  {
+   "id": "window",
+   "title": "Window",
+   "x": 1.6,
+   "z": 1.6,
+   "yaw": 0.47,
+   "pitch": 0.05,
+   "dwell": 4,
+   "action": "open:sash",
+   "caption": {
+    "en": "A tall window, 65 x 195 cm. The top opens."
+   }
+  },
+  {
+   "id": "beddoor",
+   "title": "Bedroom door",
+   "x": 2.9,
+   "z": 4.45,
+   "yaw": -1.5708,
+   "pitch": -0.05,
+   "dwell": 3,
+   "caption": {
+    "en": "The bedroom door, in the corner by the corridor."
+   }
+  },
+  {
+   "id": "bedroom",
+   "title": "Bedroom",
+   "x": 4.55,
+   "z": 4.55,
+   "yaw": -0.6,
+   "pitch": -0.08,
+   "dwell": 5,
+   "caption": {
+    "en": "The bedroom: about 3.6 x 3.35 m of free floor. AC above the bathroom wall."
+   }
+  },
+  {
+   "id": "niche",
+   "title": "Window niche",
+   "x": 4.6,
+   "z": 2.2,
+   "yaw": 0,
+   "pitch": -0.03,
+   "dwell": 4,
+   "action": "open:sashBed",
+   "caption": {
+    "en": "A window niche, with the bathroom door on the right."
+   }
+  },
+  {
+   "id": "bathroom",
+   "title": "Bathroom",
+   "x": 4.8,
+   "z": 0.6,
+   "yaw": -1.5708,
+   "pitch": -0.08,
+   "dwell": 5,
+   "caption": {
+    "en": "The bathroom: basin, WC, shower at the far end."
+   }
+  }
+ ]
+}

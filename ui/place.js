@@ -306,13 +306,7 @@ export function layoutSwings(area, items, defs) {
 }
 
 // ---------- presets (research/06-furnish-v2.md section 4). Pieces not listed are off. Values: [x, z, rot]
-export const PRESETS = [
-  { id: 'original', name: 'Original', items: { bed: [0.925, 1.045, 0], C2: [2.21, 1.70, 270], C1: [2.29, 0.60, 270], couch: [1.15, 3.445, 180], tv: [0.02, 2.72, 90] } },
-  { id: 'doors', name: 'Doors open', items: { bed: [0.925, 3.155, 180], C1: [0.60, 0.21, 0], C2: [2.00, 0.29, 0], tv: [0.02, 1.70, 90], lamp: [0.20, 1.45, 0], plant: [2.30, 1.60, 0], rug: [0.95, 1.65, 90] } },
-  { id: 'wall', name: 'Wardrobe wall', items: { bed: [1.045, 0.925, 90], C2: [0.29, 2.50, 90], C1: [0.21, 3.60, 90], tv: [1.80, 4.175, 180], rug: [1.80, 3.00, 0], plant: [2.30, 2.15, 0], lamp: [2.30, 3.90, 0] } },
-  // the default layout with C1 and C2 off and the Otis sliding wardrobe on the right wall, flush in the window corner (12 cm from the bed, 5 cm under the AC)
-  { id: 'otis', name: 'Otis wardrobe', items: { bed: [0.925, 1.045, 0], otis: [2.235, 0.96, 270], couch: [1.15, 3.445, 180], tv: [0.02, 2.72, 90] } },
-];
+// presets (named layouts) live in each apartment's data: room.json meta.presets, same shape {id, name, items:{id:[x, z, rot]}}
 /** layout rows for a preset (pieces not listed are switched off but keep their last spot) */
 export function presetRows(p, layout) {
   return layout.map(o => { const a = p.items[o.id]; return a ? { ...o, x: a[0], z: a[1], rot: a[2], enabled: true } : { ...o, enabled: false }; });
@@ -321,16 +315,23 @@ export function presetRows(p, layout) {
 // ---------- layout <-> share link / saved layout (pure, so Node tests it; ui/furnish.js re-exports it)
 const b64u = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-/** Compact JSON {v:2,i:[[id,xcm,zcm,rot,enabled01],...]} as base64url. */
-export function encodeLayout(layout) {
-  return b64u(JSON.stringify({ v: 2, i: layout.map(o => [o.id, Math.round(o.x * 100), Math.round(o.z * 100), o.rot | 0, o.enabled ? 1 : 0]) }));
+/** Compact JSON {v:2,a:apartment,i:[[id,xcm,zcm,rot,enabled01],...]} as base64url. `a` is left out when no apartment is given. */
+export function encodeLayout(layout, apt) {
+  const j = { v: 2, i: layout.map(o => [o.id, Math.round(o.x * 100), Math.round(o.z * 100), o.rot | 0, o.enabled ? 1 : 0]) };
+  return b64u(JSON.stringify(apt ? { v: 2, a: apt, i: j.i } : j));
+}
+/** the apartment a link or save was made for: its `a`, or 'studio' (every link before the 1-bedroom was a studio link). null when broken. */
+export function layoutApartment(str) {
+  try { const j = JSON.parse(unb64u(str)); return Array.isArray(j.i) ? (typeof j.a === 'string' ? j.a : 'studio') : null; } catch (e) { return null; }
 }
 /** Merge an encoded layout into `base` (by id). Returns a new array, or null when invalid.
  *  A piece the link does not name (a link made before that piece existed) keeps its base row, so it stays off.
- *  Old v1 links: plant and lamp were hidden unless Styled, so they stay off instead of popping up. */
-export function decodeLayout(str, base) {
+ *  Old v1 links: plant and lamp were hidden unless Styled, so they stay off instead of popping up.
+ *  With `apt`, a link made for another apartment is refused (null). */
+export function decodeLayout(str, base, apt) {
   try {
     const j = JSON.parse(unb64u(str)); if (!Array.isArray(j.i)) return null;
+    if (apt && (typeof j.a === 'string' ? j.a : 'studio') !== apt) return null;   // a layout never lands in the wrong apartment
     const m = new Map(j.i.map(a => [a[0], a]));
     return base.map(o => {
       const a = m.get(o.id); if (!a) return { ...o };

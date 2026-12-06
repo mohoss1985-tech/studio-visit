@@ -1,0 +1,146 @@
+[
+ {
+  "id": "C2",
+  "asset": "pax",
+  "x": 6.5,
+  "z": 4.71,
+  "rot": 180,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "C1",
+  "asset": "platsa",
+  "x": 5.35,
+  "z": 4.79,
+  "rot": 180,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "slide200",
+  "asset": "bergsbo200",
+  "x": 6.4,
+  "z": 4.67,
+  "rot": 180,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "slide200s",
+  "asset": "bergsbo200s",
+  "x": 6.4,
+  "z": 4.67,
+  "rot": 180,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "slide150",
+  "asset": "bergsbo150",
+  "x": 6.65,
+  "z": 4.67,
+  "rot": 180,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "otis",
+  "asset": "otis",
+  "x": 6.45,
+  "z": 4.735,
+  "rot": 180,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "mulig",
+  "asset": "mulig",
+  "x": 4.08,
+  "z": 1.0,
+  "rot": 90,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "bed",
+  "asset": "bed",
+  "x": 6.405,
+  "z": 2.7,
+  "rot": 270,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "couch",
+  "asset": "sofa",
+  "x": 2.945,
+  "z": 1.25,
+  "rot": 270,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "tv",
+  "asset": "tv",
+  "x": 0.02,
+  "z": 1.25,
+  "rot": 90,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "chest",
+  "asset": "chest",
+  "x": 7.21,
+  "z": 3.87,
+  "rot": 270,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "table",
+  "asset": "table",
+  "x": 3.45,
+  "z": 2.65,
+  "rot": 0,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "dining",
+  "asset": "sandsberg",
+  "x": 2.0,
+  "z": 3.2,
+  "rot": 90,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "rug",
+  "asset": "rug",
+  "x": 1.6,
+  "z": 1.0,
+  "rot": 0,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "plant",
+  "asset": "plant",
+  "x": 0.3,
+  "z": 0.3,
+  "rot": 0,
+  "enabled": false,
+  "optional": true
+ },
+ {
+  "id": "lamp",
+  "asset": "lamp",
+  "x": 2.6,
+  "z": 0.3,
+  "rot": 0,
+  "enabled": false,
+  "optional": true
+ }
+]

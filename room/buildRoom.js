@@ -118,48 +118,61 @@ export function buildRoom(plan, M) {
       g.add(band); group.add(g);
     }
   }
-  // window
-  if (plan.window) {
-    const a = place(makeWindowTall(M, plan.window), plan.window); group.add(a.group);
-    a.group.userData.tip = plan.window.tip || { name: 'Window', detail: Math.round(plan.window.w * 100) + ' cm wide, opens at the top' };
+  // windows: windows[] (the old single `window` still works). Each gets its own opener key: w.opener, else 'sash' for the
+  // first and 'sash2', 'sash3'... after it. The resolved list comes back as `windows` (main.js adds one daylight per window).
+  const wins = plan.windows || (plan.window ? [plan.window] : []), winOut = [];
+  wins.forEach((W, i) => {
+    const a = place(makeWindowTall(M, W), W); group.add(a.group);
+    a.group.userData.tip = W.tip || { name: 'Window', detail: Math.round(W.w * 100) + ' cm wide, opens at the top' };
     // daylight: the clear top sash shows a bright sky, the frosted pane glows milky white
     const sky = daylightSky(), milk = new THREE.MeshStandardMaterial({ color: 0xe6eaec, emissive: 0xdde5ea, emissiveIntensity: 0.85, roughness: 0.6 });
     a.group.traverse(o => { if (!o.isMesh) return; if (o.material === M.darkGlass) o.material = sky; else if (o.material === M.frostedGlass) o.material = milk; });
-    Object.assign(openers, { sash: a.openers.sash });
-    (a.interactive || []).forEach(i => interactive.push(i));
-  }
+    const key = W.opener || (i === 0 ? 'sash' : 'sash' + (i + 1));
+    openers[key] = a.openers.sash;
+    (a.interactive || []).forEach(it => interactive.push({ ...it, opener: it.opener === 'sash' ? key : it.opener }));
+    winOut.push({ ...W, opener: key });
+  });
   // doors
   for (const d of plan.doors || []) {
     const a = place(makeDoorWalnut(M, d), d); group.add(a.group);
-    a.group.userData.tip = d.tip || { name: d.id === 'frontDoor' ? 'Front door' : 'Bathroom door', detail: Math.round(d.w * 100) + ' cm wide' };
+    // tip name from the data (d.name or d.tip); the studio's two doors keep their old names when the data has none
+    a.group.userData.tip = d.tip || { name: d.name || (d.id === 'frontDoor' ? 'Front door' : 'Bathroom door'), detail: Math.round(d.w * 100) + ' cm wide' };
     if (a.openers.door) { openers[d.id] = a.openers.door; if (d.open) a.openers.door.open(); }
     // the opener is stored under the door's id, so the tap entry must use that name too
     (a.interactive || []).forEach(i => interactive.push({ ...i, opener: i.opener === 'door' ? d.id : i.opener, label: a.group.userData.tip.name || i.label || d.id }));
   }
-  // bathroom interior (seen through its door; you can't walk in)
-  if (plan.bathroom) { const a = place(makeBathroom(M, plan.bathroom), plan.bathroom); group.add(a.group); a.group.userData.tip = { name: 'Bathroom', detail: 'Walk-in shower at the back, WC on the side' }; }
-  // kitchen
-  if (plan.kitchen) {
-    const k = plan.kitchen, a = place(makeKitchenRun(M, { units: k.units, length: k.length, ceilingH: H }), k); group.add(a.group);
-    a.group.userData.tip = { name: 'Kitchen', detail: k.length.toFixed(2).replace(/0$/, '') + ' m: fridge, sink, prep space, washer' };
+  // bathroom interior (seen through its door; you can't walk in). Turn it with rot: its open side faces the door.
+  if (plan.bathroom) { const b = plan.bathroom, a = place(makeBathroom(M, b), b); group.add(a.group); a.group.userData.tip = b.tip || { name: 'Bathroom', detail: 'Walk-in shower at the back, WC on the side' }; }
+  // kitchen: one run, or a list of runs (an L kitchen = 2 runs). Run 1 keeps the 'k_' opener names, run 2 uses 'k2_', ...
+  const kitchens = Array.isArray(plan.kitchen) ? plan.kitchen : plan.kitchen ? [plan.kitchen] : [];
+  kitchens.forEach((k, ki) => {
+    const pre = ki === 0 ? 'k_' : 'k' + (ki + 1) + '_';
+    const a = place(makeKitchenRun(M, { units: k.units, length: k.length, ceilingH: H }), k); group.add(a.group);
+    a.group.userData.tip = k.tip || { name: 'Kitchen', detail: k.length.toFixed(2).replace(/0$/, '') + ' m: fridge, sink, prep space, washer' };
     const fp = worldFootprint(a, k.x, k.z, k.rot || 0);
     fp.forEach(r => { rects.push({ ...r, id: 'kitchen' }); fixed.push({ ...r, id: 'kitchen' }); });
-    // kitchen openers live under 'k_' + name (k_fridge, k_door1, k_washer...): tap entries use the same names.
+    // kitchen openers live under pre + name (k_fridge, k_door1, k_washer...): tap entries use the same names.
     // Their swing never counts the kitchen's own footprint as an obstacle.
-    Object.entries(a.openers || {}).forEach(([n, o]) => { openers['k_' + n] = o; if (o.door) o.door.own = 'kitchen'; });
-    (a.interactive || []).forEach(i => interactive.push({ ...i, opener: 'k_' + i.opener }));
-    const sh = contactShadow(k.length + 0.1, 0.75, 0.3); sh.position.set(k.x, 0.003, k.z); group.add(sh);
-  }
-  if (plan.ac) { const a = place(makeSplitAC(M, { y: plan.ac.y }), plan.ac); group.add(a.group); a.group.userData.tip = { name: 'Air conditioner', detail: 'Split unit, high on the wall' }; }
+    Object.entries(a.openers || {}).forEach(([n, o]) => { openers[pre + n] = o; if (o.door) o.door.own = 'kitchen'; });
+    (a.interactive || []).forEach(i => interactive.push({ ...i, opener: pre + i.opener }));
+    // contact shadow under the run, turned with it (the studio run is turned -90, its shadow box was always drawn unturned)
+    const sh = contactShadow(k.length + 0.1, 0.75, 0.3); sh.position.set(k.x, 0.003, k.z);
+    if (k.shadowTurn) sh.rotation.y = deg(k.rot || 0);
+    group.add(sh);
+  });
+  // air conditioners: acs[] (the old single `ac` still works)
+  for (const c of plan.acs || (plan.ac ? [plan.ac] : [])) { const a = place(makeSplitAC(M, { y: c.y }), { ...c, y: 0 }); /* height is set inside makeSplitAC, not again on the group */ group.add(a.group); a.group.userData.tip = c.tip || { name: 'Air conditioner', detail: 'Split unit, high on the wall' }; }
   for (const [x, z] of plan.downlights || []) { const a = makeDownlight(M, { y: H }); a.group.position.set(x, 0, z); group.add(a.group); }
   for (const p of plan.plates || []) { const a = makeSwitchPlate(M, { gang: p.gang, kind: p.kind, y: p.y }); a.group.position.set(p.x, 0, p.z); a.group.rotation.y = deg(p.rot || 0); group.add(a.group); }
-  for (const b of plan.blockers || []) { rects.push({ ...R(b), id: 'blocked' }); fixed.push({ ...R(b), id: 'bathroom' }); }
+  // blockers: [x1,z1,x2,z2] (a sealed bathroom: the planner calls it 'bathroom'), or {r, id} to name it (id 'wall' for a doorway)
+  for (const b of plan.blockers || []) { const r = Array.isArray(b) ? b : b.r, id = Array.isArray(b) ? 'bathroom' : b.id || 'bathroom'; rects.push({ ...R(r), id: 'blocked' }); fixed.push({ ...R(r), id }); }
 
   return {
     group, rects, fixed, openers, interactive,
     doorZones: plan.doorZones || [],
     downlights: (plan.downlights || []).map(([x, z]) => ({ x, z })),
     anchors: { entrance: plan.entrance },
+    windows: winOut,
     ceiling: H,
   };
 }

@@ -45,7 +45,7 @@ export async function loadMaterials(base = 'textures/') {
     rough: await load(`${name}-120x120cm-roughness.jpg`, false),
   });
   const [floor, walnutT, quartzT, bathT] = await Promise.all([
-    set('floor-tile'), set('walnut-veneer-vertical'), set('quartz-white'), set('bath-tile')]);
+    set('floor-tile-60x60'), set('walnut-veneer-vertical'), set('quartz-white'), set('bath-tile')]);
 
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const textured = (t, { fallback, ...o }) => {

@@ -4,20 +4,23 @@ import * as THREE from 'three';
 import { ensureStyles } from './overlay.js';
 import * as P from './place.js';
 
-const STORE = 'studio.layout.v5';   // v5: plant and lamp are normal pieces (v4 saves had them hidden unless Styled)
+// saved layout per apartment: the studio keeps 'studio.layout.v5' (v5: plant and lamp are normal pieces), so old saves survive;
+// any other apartment saves under 'studio.layout.v5.<id>'
+export const storeKey = apt => !apt || apt === 'studio' ? 'studio.layout.v5' : 'studio.layout.v5.' + apt;
 const rad = d => (d * Math.PI) / 180;
-const VIEW = { x1: -0.12, z1: -0.12, x2: 4.0, z2: 4.42 };   // what the plan shows: main room, hall, a margin of wall
+// what the plan shows (VIEW) comes from the apartment data: room.json meta.view (studio: main room, hall, a margin of wall)
 
 // ---------- layout <-> URL hash (codec in place.js: v:2 links, a piece a link does not name stays off) ----------
 const { encodeLayout, decodeLayout } = P;
 export { encodeLayout, decodeLayout };
-export function layoutHash(layout) { return '#l=' + encodeLayout(layout); }
-/** Apply #l=... (priority) or localStorage onto `layout` IN PLACE. Returns 'hash' | 'saved' | null. */
-export function restoreLayout(layout) {
+export function layoutHash(layout, apt) { return '#l=' + encodeLayout(layout, apt); }
+/** Apply #l=... (priority) or localStorage onto `layout` IN PLACE, for apartment `apt` (a link for another apartment is ignored).
+ *  Returns 'hash' | 'saved' | null. */
+export function restoreLayout(layout, apt = 'studio') {
   let src = null, r = null;
   const m = /[#&]l=([A-Za-z0-9_-]+)/.exec(location.hash || '');
-  if (m) { r = decodeLayout(m[1], layout); src = 'hash'; }
-  if (!r) { try { const s = localStorage.getItem(STORE); if (s) { r = decodeLayout(s, layout); src = 'saved'; } } catch (e) {} }
+  if (m) { r = decodeLayout(m[1], layout, apt); src = 'hash'; }
+  if (!r) { try { const s = localStorage.getItem(storeKey(apt)); if (s) { r = decodeLayout(s, layout, apt); src = 'saved'; } } catch (e) {} }
   if (!r) return null;
   r.forEach((o, i) => Object.assign(layout[i], o));
   return src;
@@ -112,6 +115,8 @@ function injectCSS() {
  */
 export function createFurnish(opts) {
   const { scene, layout, catalog = {}, onChange } = opts;
+  const apt = opts.apt || 'studio', STORE = storeKey(apt), PRESETS = opts.presets || [];
+  const VIEW = opts.view || { x1: -0.12, z1: -0.12, x2: 4.0, z2: 4.42 };
   const area = P.makeArea({ floors: opts.floors || [], fixed: opts.fixed || [], zones: opts.doors || [] });
   const fb = P.bbox(area.floors);   // floor bounds, so the search for a free spot never wanders off
   const getObj = opts.getObject || (id => scene.getObjectByName(id));
@@ -136,7 +141,7 @@ export function createFurnish(opts) {
       </div>
       <div class="fz-body">
         <div class="fz-rail"></div>
-        <div class="fz-lay"><div class="fz-cards"></div><div class="fz-note">Only the Otis wardrobe (53 cm deep) fits beside the 1.85 m bed with the couch and free doors.</div></div>
+        <div class="fz-lay"><div class="fz-cards"></div><div class="fz-note"></div></div>
       </div>
       <div class="fz-act">
         <button data-a="rot" style="flex:1.15">${ICON.rot}<span>Rotate</span></button>
@@ -149,6 +154,8 @@ export function createFurnish(opts) {
   const $ = s => el.querySelector(s);
   const hud = $('.fz-hud'), hitEl = $('.fz-hit'), dock = $('.fz-dock'), msgEl = $('.fz-msg'), rail = $('.fz-rail'), cards = $('.fz-cards');
   const g = hud.getContext('2d');
+  // the note under the layout cards is the apartment's own (room.json meta.presetsNote)
+  $('.fz-note').textContent = opts.presetsNote ?? 'Only the Otis wardrobe (53 cm deep) fits beside the 1.85 m bed with the couch and free doors.';
 
   // ---------- piece model
   const cat = it => catalog[it.asset] || {};
@@ -349,7 +356,8 @@ export function createFurnish(opts) {
 
   // ---------- library and layouts (dock)
   function buildRail() {
-    const rows = ORDER.map(id => layout.find(o => o.id === id)).filter(Boolean), keep = rail.scrollLeft;   // keep the scroll spot when a tap rebuilds the rail
+    // known pieces in ORDER first, then any piece only this apartment has
+    const rows = [...ORDER.map(id => layout.find(o => o.id === id)).filter(Boolean), ...layout.filter(o => !ORDER.includes(o.id))], keep = rail.scrollLeft;   // keep the scroll spot when a tap rebuilds the rail
     rail.innerHTML = rows.map(it => `<button class="fz-card${it.enabled ? ' on' : ''}${it === sel ? ' sel' : ''}" data-id="${it.id}" aria-label="${label(it)}, ${it.enabled ? 'placed, tap to remove' : 'not placed, tap to add'}">
       ${ICON[GLYPH[it.asset]] || ''}<b><span>${label(it)}</span></b><small>${sizeText(it).replace(/ table$/, '')}</small><em>${it.enabled ? 'Remove' : '+ Add'}</em></button>`).join('');
     rail.scrollLeft = keep;
@@ -359,14 +367,14 @@ export function createFurnish(opts) {
   function presetStats() {
     if (presets) return presets;
     layout.forEach(def);
-    return (presets = P.PRESETS.map(p => {
+    return (presets = PRESETS.map(p => {
       const rows = P.presetRows(p, layout), sw = P.layoutSwings(area, rows, defs), couch = rows.find(r => r.id === 'couch');
       return { p, sig: sigRows(rows), doors: sw.pct, couch: !!(couch && couch.enabled) };
     }));
   }
   function buildCards() {
     const now = sigRows(layout), keep = cards.scrollLeft;   // keep the scroll spot when a tap rebuilds the row
-    cards.innerHTML = presetStats().map(s => `<button class="fz-pre${s.sig === now ? ' on' : ''}" data-p="${s.p.id}"><b>${s.p.name}</b><span>Doors ${s.doors}% free</span><span>${s.couch ? 'couch on' : 'couch off'}</span></button>`).join('');
+    cards.innerHTML = presetStats().map(s => `<button class="fz-pre${s.sig === now ? ' on' : ''}" data-p="${s.p.id}"><b>${s.p.name}</b><span>${s.doors == null ? 'No wardrobe doors' : `Doors ${s.doors}% free`}</span><span>${s.couch ? 'couch on' : 'couch off'}</span></button>`).join('');
     cards.scrollLeft = keep;
   }
   function refreshUI() {
@@ -384,8 +392,8 @@ export function createFurnish(opts) {
     persist(); refreshUI();
   }
   function persist() {
-    try { localStorage.setItem(STORE, encodeLayout(layout)); } catch (e) {}
-    try { history.replaceState(null, '', location.pathname + location.search + layoutHash(layout)); } catch (e) { try { location.hash = layoutHash(layout).slice(1); } catch (e2) {} }
+    try { localStorage.setItem(STORE, encodeLayout(layout, apt)); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname + location.search + layoutHash(layout, apt)); } catch (e) { try { location.hash = layoutHash(layout, apt).slice(1); } catch (e2) {} }
   }
   function addPiece(it) {
     const others = othersOf(it), nv = P.nearestValid(area, def(it), it.x, it.z, rotsFor(it), others, 5);
@@ -542,7 +550,7 @@ export function createFurnish(opts) {
   el.addEventListener('click', async e => {
     const card = e.target.closest('.fz-card'), pre = e.target.closest('.fz-pre'), tb = e.target.closest('.fz-tab[data-tab]'), b = e.target.closest('[data-a]');
     if (card) { const it = layout.find(o => o.id === card.dataset.id); if (it && !anim) (it.enabled ? removePiece : addPiece)(it); return; }
-    if (pre) { const p = P.PRESETS.find(q => q.id === pre.dataset.p); if (p) applyPreset(p); return; }
+    if (pre) { const p = PRESETS.find(q => q.id === pre.dataset.p); if (p) applyPreset(p); return; }
     if (tb) { setTab(tb.dataset.tab); return; }
     if (!b) return; const a = b.dataset.a;
     if (a === 'rot') rotateSelected(CW);
@@ -552,7 +560,7 @@ export function createFurnish(opts) {
     else if (a === 'walk') { persist(); api.exit(); opts.onWalk && opts.onWalk(); }
     else if (a === 'share') {
       persist(); const url = location.href;
-      try { if (navigator.share) await navigator.share({ title: 'Studio visit', url }); else { await navigator.clipboard.writeText(url); say('Link copied', 'ok'); } }
+      try { if (navigator.share) await navigator.share({ title: opts.title || 'Studio visit', url }); else { await navigator.clipboard.writeText(url); say('Link copied', 'ok'); } }
       catch (err) { if (!err || err.name !== 'AbortError') { try { await navigator.clipboard.writeText(url); say('Link copied', 'ok'); } catch (e2) { say('Could not share. Copy the address bar link.', 'bad'); } } }
     }
   });
@@ -581,7 +589,7 @@ export function createFurnish(opts) {
     select(id) { sel = layout.find(o => o.id === id) || null; refreshUI(); },
     rotateSelected, getLayout: () => layout, normalize, undo, redo,
     reset() { initial.forEach((o, i) => Object.assign(layout[i], o)); sel = null; commit(); },
-    refresh: applyAll, encodeLayout: () => encodeLayout(layout),
+    refresh: applyAll, encodeLayout: () => encodeLayout(layout, apt),
     check: it => P.check(area, def(it), it.x, it.z, it.rot, othersOf(it)),
   };
   hist = [snapStr()];

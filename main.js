@@ -6,49 +6,28 @@ import { addLighting } from './engine/lighting.js';
 import { createCollider } from './engine/collide.js';
 import { createControls } from './engine/controls.js';
 import { createInteractor } from './engine/interact.js';
-import { updateDoorLimits, blockedLine } from './engine/doors.js';
+import { updateDoorLimits, blockedLine, doorPose } from './engine/doors.js';
 import { contactShadow } from './engine/fx.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import * as F from './assets/furniture.js';
+import { FACT, LABELS, TIPS, NO_COLLIDE } from './assets/catalog.js';
 import { buildRoom, worldFootprint } from './room/buildRoom.js';
 import { createOverlay } from './ui/overlay.js';
 import { createTour, loadStops } from './ui/tour.js';
 import { createFurnish, restoreLayout } from './ui/furnish.js';
+import { layoutApartment } from './ui/place.js';
+import { setStrings } from './ui/i18n.js';
 import { createTopView } from './ui/topview.js';
 
 const getJSON = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
-// couch: back against the south wall (rot 180), so chaise 'right' puts the chaise along the west wall (Mo's plan)
-const FACT = {
-  pax: M => F.makeWardrobePAX(M), platsa: M => F.makeWardrobePLATSA(M), bed: M => F.makeBedMALM(M, { w: 1.85, mattress: [1.8, 2.0] }),
-  sofa: M => F.makeSofaFRIHETEN(M, { chaise: 'right' }), chest: M => F.makeChestMALM2(M), table: M => F.makeTableBURVIK(M),
-  rug: M => F.makeRug(M, { kind: 'fur', w: 1.0, l: 1.5 }), tv: M => F.makeTV55(M, { wall: true, y: 1.2, w: 0.96, h: 0.56 }),
-  plant: M => F.makePlant(M, { h: 0.9 }), lamp: M => F.makeFloorLamp(M),
-  // pieces to try (off by default): PAX + BERGSBO sliding doors in two IKEA sizes (one builder), SANDSBERG table and 2 chairs
-  bergsbo200: M => F.makeWardrobeBERGSBO(M, { w: 2.0, h: 2.36, label: 'Sliding wardrobe 200' }),
-  bergsbo200s: M => F.makeWardrobeBERGSBO(M, { w: 2.0, h: 2.01, label: 'Sliding wardrobe 200 x 201' }),
-  bergsbo150: M => F.makeWardrobeBERGSBO(M, { w: 1.5, h: 2.01, label: 'Sliding wardrobe 150' }),
-  sandsberg: M => F.makeTableSetSANDSBERG(M),
-  otis: M => F.makeWardrobeOTIS(M), mulig: M => F.makeRackMULIG(M),   // Home Centre Otis (sliding, like BERGSBO), IKEA MULIG rack
-};
-const LABELS = {
-  pax: { en: 'Wardrobe C2' }, platsa: { en: 'Wardrobe C1' }, bed: { en: 'Bed' }, sofa: { en: 'Couch' }, chest: { en: 'Bedside chest' },
-  table: { en: 'Side table' }, rug: { en: 'Rug' }, tv: { en: 'TV' }, plant: { en: 'Plant' }, lamp: { en: 'Floor lamp' },
-  bergsbo200: { en: 'Sliding wardrobe 200 x 236' }, bergsbo200s: { en: 'Sliding wardrobe 200 x 201' }, bergsbo150: { en: 'Sliding wardrobe 150' }, sandsberg: { en: 'Table and 2 chairs' },
-  otis: { en: 'Sliding wardrobe Otis' }, mulig: { en: 'Clothes rack' },
-};
-const NO_COLLIDE = new Set(['rug', 'tv']);   // flat or wall-hung: you walk over / past them. Plant and lamp are solid now.
-// name tag shown when you look at a piece (sizes are Mo's own numbers)
-const TIPS = {   // all sizes: width × height × depth
-  pax: { name: 'Wardrobe C2', detail: 'IKEA PAX · 100 × 201 × 58 cm, 2 doors' }, platsa: { name: 'Wardrobe C1', detail: 'IKEA PLATSA · 120 × 123 × 42 cm, lower' },
-  bed: { name: 'Bed', detail: '180 × 200 mattress, white frame 185 × 100 × 209 cm' }, sofa: { name: 'L couch', detail: 'IKEA FRIHETEN · 230 × 86 × 151 cm' },
-  tv: { name: 'TV', detail: '43 inch · 96 × 56 × 5 cm' }, chest: { name: 'Bedside chest', detail: 'IKEA MALM · 40 × 55 × 48 cm' },
-  table: { name: 'Side table', detail: 'IKEA BURVIK · Ø 38 × 55 cm' }, rug: { name: 'Rug', detail: '100 × 3 × 150 cm' },
-  plant: { name: 'Plant', detail: '50 × 90 × 50 cm' }, lamp: { name: 'Floor lamp', detail: '32 × 170 × 32 cm' },
-  bergsbo200: { name: 'Sliding wardrobe (BERGSBO)', detail: '200 × 236 × 66 cm' }, bergsbo200s: { name: 'Sliding wardrobe (BERGSBO)', detail: '200 × 201 × 66 cm' }, bergsbo150: { name: 'Sliding wardrobe (BERGSBO)', detail: '150 × 201 × 66 cm' },
-  sandsberg: { name: 'Table and 2 chairs (SANDSBERG)', detail: 'table 67 × 75 × 67 cm, chairs 39 × 77 × 47 cm' },
-  otis: { name: 'Sliding wardrobe (Otis)', detail: '192 × 200 × 53 cm' }, mulig: { name: 'Clothes rack (MULIG)', detail: '99 × 152 × 46 cm' },
-};
-const ROOM = { x1: 0, z1: 0, x2: 2.5, z2: 4.2 };
+// which apartment: ?apt=studio|onebed, else the one a shared #l= link was made for, else the first one with the choice cards shown
+function whichApartment(list) {
+  const ids = list.map(a => a.id), q = new URLSearchParams(location.search).get('apt');
+  if (ids.includes(q)) return { apt: q, pick: false };
+  const m = /[#&]l=([A-Za-z0-9_-]+)/.exec(location.hash || ''), a = m && layoutApartment(m[1]);
+  if (a && ids.includes(a)) return { apt: a, pick: false };
+  return { apt: ids[0], pick: true };
+}
+const aptUrl = id => location.pathname + '?apt=' + encodeURIComponent(id);
 
 async function boot() {
   if (window.__noWebGL) return;
@@ -56,25 +35,35 @@ async function boot() {
   try { R = createRenderer(document.getElementById('c')); }
   catch (e) { document.getElementById('nogl').hidden = false; window.hideBoot && window.hideBoot(); return; }
   const { scene, camera, renderer } = R;
+  const apts = await getJSON('data/apartments.json');
+  const { apt, pick } = whichApartment(apts), base = 'data/' + apt + '/';
   const [M, plan, layout, rawStops] = await Promise.all([
-    loadMaterials('textures/'), getJSON('data/room.json'), getJSON('data/layout.json'), loadStops('data/tour.json'),
+    loadMaterials('textures/'), getJSON(base + 'room.json'), getJSON(base + 'layout.json'), loadStops(base + 'tour.json'),
   ]);
+  const meta = plan.meta || {};
+  const ROOM = meta.room || { x1: 0, z1: 0, x2: 2.5, z2: 4.2 };   // the main room: top view frames it
+  if (meta.title) document.title = meta.title;
+  if (meta.done) setStrings({ 'guide.done': meta.done });
 
   // room shell, light
   const room = buildRoom(plan, M);
   scene.add(room.group);
-  const light = addLighting(scene, { downlights: room.downlights, windowDir: plan.windowDir, ceilingY: room.ceiling, center: { x: 1.8, z: 2.4 } });
-  // soft daylight from the window: an area light the size of the glass, shining into the room
-  if (plan.window) {
-    RectAreaLightUniformsLib.init();
-    const W = plan.window, y = W.sill + W.h / 2;
+  const light = addLighting(scene, { downlights: room.downlights, windowDir: plan.windowDir, ceilingY: room.ceiling, center: meta.lightCenter || { x: 1.8, z: 2.4 }, shadowHalf: meta.shadowHalf });
+  // soft daylight from each window: an area light the size of the glass on the wall's room face, shining along the window's rot
+  // (rot 0 shines to +z; `face` = window centre to the room face of its wall, 0.105 for the 20 cm wall)
+  if (room.windows.length) RectAreaLightUniformsLib.init();
+  for (const W of room.windows) {
+    const y = W.sill + W.h / 2, r = THREE.MathUtils.degToRad(W.rot || 0), dx = Math.sin(r), dz = Math.cos(r), f = W.face ?? 0.105;
     const day = new THREE.RectAreaLight(0xeef3ff, 7, W.w, W.h);
-    day.position.set(W.x, y, 0.005); day.lookAt(W.x, y, 1); scene.add(day);
+    day.position.set(W.x + dx * f, y, W.z + dz * f); day.lookAt(W.x + dx * (f + 1), y, W.z + dz * (f + 1)); scene.add(day);
   }
-  if (plan.kitchen && plan.kitchen.strip && light.addStrip) { const [a, b, c, d, y] = plan.kitchen.strip; light.addStrip(a, b, c, d, y, { face: { x: 3.4, z: 3.1 } }); }
+  // LED strip under the wall cabinets of each kitchen run, lighting towards stripFace
+  for (const k of Array.isArray(plan.kitchen) ? plan.kitchen : plan.kitchen ? [plan.kitchen] : []) {
+    if (k.strip && light.addStrip) { const [a, b, c, d, y] = k.strip; light.addStrip(a, b, c, d, y, { face: k.stripFace || meta.stripFace || meta.lightCenter }); }
+  }
 
   // furniture from the layout (hash / saved layout wins)
-  restoreLayout(layout);
+  restoreLayout(layout, apt);
   const objs = {}, catalog = {};
   let styled = false;
   for (const it of layout) {
@@ -92,7 +81,18 @@ async function boot() {
   layout.forEach(apply);
   const furnRects = () => layout.filter(o => o.enabled && objs[o.id] && !NO_COLLIDE.has(o.asset))
     .flatMap(o => worldFootprint(objs[o.id], o.x, o.z, o.rot || 0).map(r => ({ ...r, id: o.id })));
-  const collider = createCollider([...room.rects, ...furnRects()]);
+  // walking: walls, kitchen and the open room-door leaves keep the eye 28 cm away (controls RADIUS); furniture is low,
+  // so its rects let you 6 cm closer (the studio's 60 cm gap between bed and couch stays walkable)
+  const roomDoors = (plan.doors || []).map(d => room.openers[d.id]).filter(op => op && op.door && !op.slide);
+  const leafRects = () => roomDoors.filter(op => op.deg > 2).flatMap(op => {
+    const P = doorPose(op.door), [hx, hz] = P.hinge, [ex, ez] = P.edge(op.deg), n = Math.ceil(Math.hypot(ex - hx, ez - hz) / 0.05);
+    return Array.from({ length: n + 1 }, (_, i) => { const x = hx + (ex - hx) * i / n, z = hz + (ez - hz) * i / n; return { x1: x, z1: z, x2: x, z2: z, id: 'door' }; });
+  });
+  const walkRects = () => [...room.rects, ...furnRects().map(r => ({ ...r, inset: 0.06 })), ...leafRects()];
+  const onFloor = (x, z) => plan.floors.some(f => x >= f.r[0] && x <= f.r[2] && z >= f.r[1] && z <= f.r[3]);
+  const collider = createCollider(walkRects(), { inside: onFloor });   // walk goals and planned paths stay on the floor
+  let leafKey = '';   // re-collide when a room door swings (checked every frame, cheap)
+  const leafSync = () => { const k = roomDoors.map(op => Math.round(op.deg)).join(); if (k !== leafKey) { leafKey = k; collider.set(walkRects()); } };
 
   // interaction: everything with an opener glows and opens on tap
   const interactor = createInteractor({ camera, dom: renderer.domElement, scene });
@@ -124,6 +124,10 @@ async function boot() {
   // (tour.json uses yaw 0 = -z; controls use yaw 0 = +z, so add PI)
   let tour, furnish, topv;
   const overlay = createOverlay({
+    apartments: apts, apt, pick, map: meta.map,
+    // the shown apartment: keep ?apt= in the address so a reload stays here; the other: reload with its ?apt=
+    onPickApt: (id, reload) => { if (reload) location.href = aptUrl(id); else try { history.replaceState(null, '', aptUrl(id) + location.hash); } catch (e) {} },
+    onSwitchApt: () => { const i = apts.findIndex(a => a.id === apt); location.href = aptUrl(apts[(i + 1) % apts.length].id); },
     onStart: i => { controls.setZoom(1); tour.start(i || 0); },   // from the intro only: the one place zoom resets
     onExplore: () => {}, onPlay: () => { topv.off(true); tour.toggle(); },   // any guide button first leaves the top view
     onPrev: () => { topv.off(true); tour.prev(); }, onNext: () => { topv.off(true); tour.next(); }, onStep: i => { topv.off(true); tour.goTo(i); },
@@ -140,16 +144,17 @@ async function boot() {
   // looking around never stops the guide (its dwell waits); walking pauses autoplay and keeps the stop
   controls.on('user-look', () => tour.onUserInput('look'));
   controls.on('user-move', () => tour.onUserInput('move'));
-  const planInfo = () => ({ w: 5.0, d: 5.0, rects: [...room.fixed.filter(r => r.id !== 'wall'), ...furnRects()], doors: room.doorZones });
+  const planInfo = () => ({ w: (meta.map || {}).w ?? 5.0, d: (meta.map || {}).d ?? 5.0, rects: [...room.fixed.filter(r => r.id !== 'wall'), ...furnRects()], doors: room.doorZones });
   overlay.setPlan(planInfo());
   // top view: rise above the main room, show the gaps between pieces (footprints + wall rects), tap the floor to drop down
   topv = createTopView({
     R, camera, controls, room, bounds: ROOM, furnRects, collider, tour, overlay,
-    onFloor: (x, z) => plan.floors.some(f => x >= f.r[0] && x <= f.r[2] && z >= f.r[1] && z <= f.r[3]),
+    onFloor,
   });
 
   furnish = createFurnish({
     renderer: R, scene, camera, layout, catalog, collider, room: ROOM, fixed: room.fixed, doors: room.doorZones,
+    apt, view: meta.view, presets: meta.presets || [], presetsNote: meta.presetsNote, title: meta.title,
     floors: plan.floors.map(f => ({ x1: f.r[0], z1: f.r[1], x2: f.r[2], z2: f.r[3] })),   // the real L-shaped floor: hard placement rules read it
     getObject: id => objs[id] && objs[id].group, ceilingHeight: room.ceiling,
     onCamera: c => R.setCamera(c), toast: s => overlay.toast(s),
@@ -157,7 +162,7 @@ async function boot() {
     onExit: () => { controls.enabled = true; overlay.setMode('visit'); },
     // "Walk this layout": first person at the entrance, looking into the room, with the new furniture already in the collider
     onWalk: () => { topv.off(true); tour.pause(true); controls.setPose(room.anchors.entrance); overlay.toast('Walking your layout. Open Furnish to change it.', 3600); },
-    onChange: lay => { lay.forEach(apply); Object.values(objs).forEach(a => boxes.delete(a.group)); collider.set([...room.rects, ...furnRects()]); refreshDoors(); overlay.setPlan(planInfo()); R.renderer.shadowMap.needsUpdate = true; },
+    onChange: lay => { lay.forEach(apply); Object.values(objs).forEach(a => boxes.delete(a.group)); collider.set(walkRects()); refreshDoors(); overlay.setPlan(planInfo()); R.renderer.shadowMap.needsUpdate = true; },
   });
 
   // shadows: solid opaque surfaces cast, every lit surface receives
@@ -216,13 +221,14 @@ async function boot() {
       slowSecs = (R.quality.fps && R.quality.fps < 24 && R.quality.pixelRatio <= 1.0) ? slowSecs + 1 : 0;
       if (slowSecs >= 4) { shadowsOn = false; gl.shadowMap.enabled = false; light.spots.forEach(s => (s.castShadow = false)); }
     }
+    leafSync();
     controls.update(dt);
     tour.update(dt);
     light.update(camera.position, dt);
     const p = controls.pose; overlay.setPose({ x: p.x, z: p.z, yaw: p.yaw - Math.PI });
   });
   requestAnimationFrame(() => requestAnimationFrame(() => window.hideBoot && window.hideBoot()));
-  window.__studio = { R, scene, camera, controls, layout, objs, room, collider, tour, furnish, light };
+  window.__studio = { apt, R, scene, camera, controls, layout, objs, room, collider, tour, furnish, light };
   // test hook for screenshots: the parent page may set the camera, hide the UI and ask for render stats (nothing else)
   window.addEventListener('message', e => {
     const m = e.data; if (!m || m.studio !== 'debug' || window.parent === window) return;   // only when embedded for testing

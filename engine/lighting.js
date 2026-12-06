@@ -6,7 +6,7 @@ import { lightPool, glowSprite, poolTexture } from './fx.js';
 const REAL = { light: new THREE.Color(0xfff1de), hemiSky: new THREE.Color(0xfff4e6), hemiGround: new THREE.Color(0xbfbbb2), glow: new THREE.Color(0xfff0d8), pool: new THREE.Color(0xffe6c4) };
 const STYLED = { light: new THREE.Color(0xffc690), hemiSky: new THREE.Color(0xffe6cc), hemiGround: new THREE.Color(0xb8aa98), glow: new THREE.Color(0xffd0a0), pool: new THREE.Color(0xffcf9c) };
 
-export function addLighting(scene, { downlights = [], windowDir = { x: 1, z: 0 }, ceilingY = 2.4, center = { x: 1.25, z: 2.1 } } = {}) {
+export function addLighting(scene, { downlights = [], windowDir = { x: 1, z: 0 }, ceilingY = 2.4, center = { x: 1.25, z: 2.1 }, shadowHalf = 3.5 } = {}) {
   const group = new THREE.Group(); group.name = 'lighting'; scene.add(group);
 
   const hemi = new THREE.HemisphereLight(REAL.hemiSky.getHex(), REAL.hemiGround.getHex(), 0.26);
@@ -17,7 +17,7 @@ export function addLighting(scene, { downlights = [], windowDir = { x: 1, z: 0 }
   sun.target.position.set(center.x, 0.8, center.z);
   // directional light with soft shadows for contrast (furniture, wardrobes against the walls)
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 0.5, far: 14 });
+  Object.assign(sun.shadow.camera, { left: -shadowHalf, right: shadowHalf, top: shadowHalf, bottom: -shadowHalf, near: 0.5, far: 14 });   // half-size from the apartment data (studio 3.5)
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
   group.add(sun, sun.target);
 

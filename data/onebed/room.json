@@ -1,0 +1,900 @@
+{
+ "_note": "1-Bedroom, from research/one-bedroom/plan_v2.svg (approved by Mo; 1 px = 1 cm, origin = inside NW corner of the living room). Metres; x east, z south. Living 3.7 x 5.0, bedroom 3.6 x 5.0 east of it incl. the bathroom block (NE) and the window niche, 15 cm shared wall, corridor 1.2 x 1.5 south of the living room's SE corner. All doors open inward.",
+ "meta": {
+  "id": "onebed",
+  "name": "1-Bedroom",
+  "title": "1-Bedroom visit",
+  "done": "That's the apartment. Now furnish it your way.",
+  "view": {
+   "x1": -0.12,
+   "z1": -0.12,
+   "x2": 7.57,
+   "z2": 6.8
+  },
+  "room": {
+   "x1": 0,
+   "z1": 0,
+   "x2": 7.45,
+   "z2": 6.65
+  },
+  "lightCenter": {
+   "x": 3.7,
+   "z": 2.8
+  },
+  "shadowHalf": 4.2,
+  "stripFace": {
+   "x": 1.6,
+   "z": 3.4
+  },
+  "map": {
+   "w": 7.45,
+   "d": 6.65
+  },
+  "presetsNote": "The apartment starts empty. Suggested: couch facing the TV, bed under the bathroom wall.",
+  "presets": [
+   {
+    "id": "empty",
+    "name": "Empty",
+    "items": {}
+   },
+   {
+    "id": "suggested",
+    "name": "Suggested",
+    "items": {
+     "couch": [
+      2.945,
+      1.25,
+      270
+     ],
+     "tv": [
+      0.02,
+      1.25,
+      90
+     ],
+     "dining": [
+      2.0,
+      3.2,
+      90
+     ],
+     "bed": [
+      6.405,
+      2.7,
+      270
+     ],
+     "C1": [
+      5.35,
+      4.79,
+      180
+     ],
+     "C2": [
+      6.5,
+      4.71,
+      180
+     ]
+    }
+   }
+  ]
+ },
+ "ceiling": 2.4,
+ "bounds": [
+  -0.3,
+  -0.3,
+  7.75,
+  6.9
+ ],
+ "floors": [
+  {
+   "r": [
+    0,
+    0,
+    3.7,
+    5.0
+   ],
+   "mat": "floorTile"
+  },
+  {
+   "r": [
+    3.7,
+    4.0,
+    3.85,
+    4.85
+   ],
+   "mat": "floorTile"
+  },
+  {
+   "r": [
+    3.85,
+    0,
+    5.3,
+    1.65
+   ],
+   "mat": "floorTile"
+  },
+  {
+   "r": [
+    3.85,
+    1.65,
+    7.45,
+    5.0
+   ],
+   "mat": "floorTile"
+  },
+  {
+   "r": [
+    2.5,
+    5.0,
+    3.7,
+    6.65
+   ],
+   "mat": "floorTile"
+  }
+ ],
+ "ceilings": [
+  {
+   "r": [
+    0,
+    0,
+    3.7,
+    5.0
+   ]
+  },
+  {
+   "r": [
+    3.85,
+    0,
+    5.3,
+    1.65
+   ]
+  },
+  {
+   "r": [
+    3.85,
+    1.65,
+    7.45,
+    5.0
+   ]
+  },
+  {
+   "r": [
+    2.5,
+    5.0,
+    3.7,
+    6.65
+   ]
+  },
+  {
+   "r": [
+    5.45,
+    0,
+    7.45,
+    1.5
+   ]
+  }
+ ],
+ "walls": [
+  {
+   "id": "north-a",
+   "r": [
+    -0.2,
+    -0.2,
+    0.4,
+    0
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "north-sill-l",
+   "r": [
+    0.4,
+    -0.2,
+    1.05,
+    0
+   ],
+   "y": [
+    0,
+    0.4
+   ]
+  },
+  {
+   "id": "north-head-l",
+   "r": [
+    0.4,
+    -0.2,
+    1.05,
+    0
+   ],
+   "y": [
+    2.35,
+    2.4
+   ]
+  },
+  {
+   "id": "north-b",
+   "r": [
+    1.05,
+    -0.2,
+    4.05,
+    0
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "north-sill-b",
+   "r": [
+    4.05,
+    -0.2,
+    4.7,
+    0
+   ],
+   "y": [
+    0,
+    0.35
+   ]
+  },
+  {
+   "id": "north-head-b",
+   "r": [
+    4.05,
+    -0.2,
+    4.7,
+    0
+   ],
+   "y": [
+    2.3,
+    2.4
+   ]
+  },
+  {
+   "id": "north-c",
+   "r": [
+    4.7,
+    -0.2,
+    7.65,
+    0
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "west",
+   "r": [
+    -0.2,
+    0,
+    0,
+    5.15
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "south-living",
+   "r": [
+    -0.2,
+    5.0,
+    2.5,
+    5.15
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "corridor-w",
+   "r": [
+    2.35,
+    5.15,
+    2.5,
+    6.8
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "front-w",
+   "r": [
+    2.5,
+    6.65,
+    2.65,
+    6.8
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "front-e",
+   "r": [
+    3.55,
+    6.65,
+    3.7,
+    6.8
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "front-lintel",
+   "r": [
+    2.65,
+    6.65,
+    3.55,
+    6.8
+   ],
+   "y": [
+    2.1,
+    2.4
+   ]
+  },
+  {
+   "id": "shared",
+   "r": [
+    3.7,
+    -0.2,
+    3.85,
+    4.0
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "bed-door-lintel",
+   "r": [
+    3.7,
+    4.0,
+    3.85,
+    4.85
+   ],
+   "y": [
+    2.08,
+    2.4
+   ]
+  },
+  {
+   "id": "corridor-e",
+   "r": [
+    3.7,
+    4.85,
+    3.85,
+    6.8
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "south-bed",
+   "r": [
+    3.85,
+    5.0,
+    7.65,
+    5.15
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "east",
+   "r": [
+    7.45,
+    0,
+    7.65,
+    5.15
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "bath-w-n",
+   "r": [
+    5.3,
+    0,
+    5.45,
+    0.1
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "bath-lintel",
+   "r": [
+    5.3,
+    0.1,
+    5.45,
+    0.8
+   ],
+   "y": [
+    2.08,
+    2.4
+   ]
+  },
+  {
+   "id": "bath-w-s",
+   "r": [
+    5.3,
+    0.8,
+    5.45,
+    1.65
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  },
+  {
+   "id": "bath-s",
+   "r": [
+    5.45,
+    1.5,
+    7.45,
+    1.65
+   ],
+   "y": [
+    0,
+    2.4
+   ]
+  }
+ ],
+ "skirting": [
+  [
+   0,
+   0,
+   3.7,
+   0,
+   "s"
+  ],
+  [
+   0,
+   0,
+   0,
+   1.8,
+   "e"
+  ],
+  [
+   1.82,
+   5.0,
+   2.5,
+   5.0,
+   "n"
+  ],
+  [
+   3.7,
+   0,
+   3.7,
+   4.0,
+   "w"
+  ],
+  [
+   2.5,
+   5.0,
+   2.5,
+   6.65,
+   "e"
+  ],
+  [
+   3.7,
+   4.85,
+   3.7,
+   6.65,
+   "w"
+  ],
+  [
+   3.85,
+   0,
+   5.3,
+   0,
+   "s"
+  ],
+  [
+   3.85,
+   0,
+   3.85,
+   4.0,
+   "e"
+  ],
+  [
+   5.3,
+   0.8,
+   5.3,
+   1.65,
+   "w"
+  ],
+  [
+   5.3,
+   1.65,
+   7.45,
+   1.65,
+   "s"
+  ],
+  [
+   7.45,
+   1.65,
+   7.45,
+   5.0,
+   "w"
+  ],
+  [
+   3.85,
+   5.0,
+   7.45,
+   5.0,
+   "n"
+  ]
+ ],
+ "windows": [
+  {
+   "id": "livingWindow",
+   "x": 0.725,
+   "z": -0.1,
+   "w": 0.65,
+   "h": 1.95,
+   "sill": 0.4,
+   "rot": 0,
+   "opener": "sash",
+   "tip": {
+    "name": "Living room window",
+    "detail": "65 cm wide, opens at the top"
+   }
+  },
+  {
+   "id": "bedWindow",
+   "x": 4.375,
+   "z": -0.1,
+   "w": 0.65,
+   "h": 1.95,
+   "sill": 0.35,
+   "rot": 0,
+   "opener": "sashBed",
+   "tip": {
+    "name": "Bedroom window",
+    "detail": "65 cm wide, opens at the top"
+   }
+  }
+ ],
+ "doors": [
+  {
+   "id": "frontDoor",
+   "name": "Front door",
+   "x": 3.1,
+   "z": 6.725,
+   "w": 0.84,
+   "h": 2.07,
+   "rot": 180,
+   "swing": "right",
+   "open": false,
+   "wallT": 0.15
+  },
+  {
+   "id": "bedDoor",
+   "name": "Bedroom door",
+   "x": 3.775,
+   "z": 4.425,
+   "w": 0.79,
+   "h": 2.05,
+   "rot": 90,
+   "swing": "right",
+   "open": true,
+   "openDeg": 90,
+   "wallT": 0.15
+  },
+  {
+   "id": "bathDoor",
+   "name": "Bathroom door",
+   "x": 5.375,
+   "z": 0.45,
+   "w": 0.64,
+   "h": 2.05,
+   "rot": 90,
+   "swing": "right",
+   "open": true,
+   "openDeg": 80,
+   "wallT": 0.15,
+   "wrap": false
+  }
+ ],
+ "bathroom": {
+  "x": 6.45,
+  "z": 0.75,
+  "w": 1.5,
+  "d": 2.0,
+  "rot": -90,
+  "tip": {
+   "name": "Bathroom",
+   "detail": "Basin and WC on the right, shower at the far end"
+  }
+ },
+ "kitchen": [
+  {
+   "x": 0.3,
+   "z": 3.4,
+   "rot": 90,
+   "length": 3.2,
+   "shadowTurn": true,
+   "units": [
+    {
+     "type": "base",
+     "w": 0.6
+    },
+    {
+     "type": "base",
+     "w": 0.6
+    },
+    {
+     "type": "hob",
+     "w": 0.5
+    },
+    {
+     "type": "base",
+     "w": 0.85
+    },
+    {
+     "type": "fridge",
+     "w": 0.65
+    }
+   ],
+   "strip": [
+    0.32,
+    2.5,
+    0.32,
+    4.95,
+    1.38
+   ],
+   "tip": {
+    "name": "Kitchen",
+    "detail": "L-shaped: fridge, hob, sink in the corner, washer space"
+   }
+  },
+  {
+   "x": 1.22,
+   "z": 4.7,
+   "rot": 180,
+   "length": 1.2,
+   "shadowTurn": true,
+   "units": [
+    {
+     "type": "washerSlot",
+     "w": 0.6
+    },
+    {
+     "type": "sink",
+     "w": 0.6
+    }
+   ],
+   "strip": [
+    0.65,
+    4.68,
+    1.8,
+    4.68,
+    1.38
+   ],
+   "tip": {
+    "name": "Kitchen",
+    "detail": "L-shaped: fridge, hob, sink in the corner, washer space"
+   }
+  }
+ ],
+ "acs": [
+  {
+   "x": 3.6,
+   "z": 1.0,
+   "rot": -90
+  },
+  {
+   "x": 6.05,
+   "z": 1.75,
+   "rot": 0
+  }
+ ],
+ "downlights": [
+  [
+   1.25,
+   0.9
+  ],
+  [
+   2.7,
+   0.9
+  ],
+  [
+   1.25,
+   2.5
+  ],
+  [
+   2.7,
+   2.5
+  ],
+  [
+   1.25,
+   4.0
+  ],
+  [
+   2.7,
+   4.0
+  ],
+  [
+   3.1,
+   5.9
+  ],
+  [
+   4.55,
+   0.8
+  ],
+  [
+   4.75,
+   2.55
+  ],
+  [
+   6.55,
+   2.55
+  ],
+  [
+   4.75,
+   4.1
+  ],
+  [
+   6.55,
+   4.1
+  ],
+  [
+   6.45,
+   0.75
+  ]
+ ],
+ "plates": [
+  {
+   "x": 3.69,
+   "z": 6.3,
+   "y": 1.05,
+   "rot": -90,
+   "gang": 2,
+   "kind": "switch"
+  },
+  {
+   "x": 3.69,
+   "z": 3.75,
+   "y": 1.05,
+   "rot": -90,
+   "gang": 1,
+   "kind": "switch"
+  },
+  {
+   "x": 3.851,
+   "z": 3.6,
+   "y": 1.05,
+   "rot": 90,
+   "gang": 1,
+   "kind": "switch"
+  },
+  {
+   "x": 3.851,
+   "z": 3.7,
+   "y": 1.05,
+   "rot": 90,
+   "gang": 1,
+   "kind": "switch"
+  },
+  {
+   "x": 3.851,
+   "z": 3.8,
+   "y": 1.05,
+   "rot": 90,
+   "gang": 1,
+   "kind": "switch"
+  },
+  {
+   "x": 5.299,
+   "z": 1.0,
+   "y": 1.05,
+   "rot": -90,
+   "gang": 1,
+   "kind": "switch"
+  },
+  {
+   "x": 2.4,
+   "z": 0.01,
+   "y": 0.3,
+   "rot": 0,
+   "gang": 2,
+   "kind": "socket"
+  },
+  {
+   "x": 7.449,
+   "z": 3.9,
+   "y": 0.3,
+   "rot": -90,
+   "gang": 2,
+   "kind": "socket"
+  }
+ ],
+ "windowDir": {
+  "x": 0,
+  "z": -1
+ },
+ "entrance": {
+  "x": 3.1,
+  "z": 6.3,
+  "yaw": 3.1416,
+  "pitch": -0.05
+ },
+ "blockers": [
+  {
+   "r": [
+    5.45,
+    0,
+    7.45,
+    1.5
+   ],
+   "id": "bathroom"
+  },
+  {
+   "r": [
+    2.65,
+    6.65,
+    3.55,
+    6.8
+   ],
+   "id": "wall"
+  }
+ ],
+ "doorZones": [
+  {
+   "id": "frontDoor",
+   "x1": 2.5,
+   "z1": 5.0,
+   "x2": 3.7,
+   "z2": 6.65
+  },
+  {
+   "id": "bedDoor",
+   "x1": 3.0,
+   "z1": 3.95,
+   "x2": 4.7,
+   "z2": 5.0
+  },
+  {
+   "id": "kitchen",
+   "x1": 0.6,
+   "z1": 1.8,
+   "x2": 1.2,
+   "z2": 4.4
+  },
+  {
+   "id": "kitchen",
+   "x1": 0.6,
+   "z1": 3.8,
+   "x2": 1.82,
+   "z2": 4.4
+  },
+  {
+   "id": "bathDoor",
+   "x1": 4.75,
+   "z1": 0.05,
+   "x2": 5.3,
+   "z2": 0.85
+  }
+ ],
+ "_acNote": "ACs carry no y: makeSplitAC mounts at 2.05 by itself, and buildRoom's place() would add a y again (the studio's ac.y lifts its unit above the ceiling)"
+}

@@ -6,7 +6,10 @@
 import * as THREE from 'three';
 
 const PITCH_MAX = THREE.MathUtils.degToRad(70);
-const WALK = 1.1, SPRINT = 1.7, RADIUS = 0.22;
+// RADIUS: the eye never comes closer than this to a wall, kitchen or door leaf (low furniture rects carry an `inset`
+// and allow ~6 cm closer). 28 cm keeps the near plane and the narrow portrait view off the wall face, and still passes
+// the studio's 70 cm corridor and the 1-bedroom's 85 cm door (75 cm clear past the open leaf).
+const WALK = 1.1, SPRINT = 1.7, RADIUS = 0.28;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const wrap = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 
@@ -21,7 +24,7 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
   // ---------- state
   const keys = new Set();
   let looks = new Map();     // pointerId -> {x,y,sx,sy,t,moved}
-  let walk = null;           // {tx,tz,d0,travelled,speed,resolve,stall}
+  let walk = null;           // {pts:[{x,z}] waypoints left (last = goal), tx,tz (current waypoint), speed, resolve, stall}
   let look = null;           // {y0,p0,y1,p1,t,dur,resolve}
   // zoom: pinch (2 fingers), mouse wheel, + / - keys. camera.zoom narrows the view; 1 = normal eye
   const ZMIN = 1, ZMAX = 2.8;
@@ -210,11 +213,15 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     if (vel > 0.01) { const sp = WALK * boost * vel * dt; moved += tryMove(pose.x + ld.x * sp, pose.z + ld.z * sp); }
     // walkTo
     if (walk) {
+      // reached an intermediate waypoint (a corner of the planned path): head for the next one without slowing
+      while (walk.pts.length > 1 && Math.hypot(walk.pts[0].x - pose.x, walk.pts[0].z - pose.z) < 0.12) walk.pts.shift();
+      walk.tx = walk.pts[0].x; walk.tz = walk.pts[0].z;
       const dx = walk.tx - pose.x, dz = walk.tz - pose.z, d = Math.hypot(dx, dz);
-      if (d < 0.06) { const r = walk.resolve; walk = null; r(true); }
+      let left = d; for (let i = 1; i < walk.pts.length; i++) left += Math.hypot(walk.pts[i].x - walk.pts[i - 1].x, walk.pts[i].z - walk.pts[i - 1].z);
+      if (left < 0.06) { const r = walk.resolve; walk = null; r(true); }
       else {
         walk.t += dt;
-        const ramp = Math.min(1, walk.t / 0.35, d / 0.5 + 0.25);
+        const ramp = Math.min(1, walk.t / 0.35, left / 0.5 + 0.25);
         const step = Math.min(d, walk.speed * ramp * dt);
         const mv = tryMove(pose.x + (dx / d) * step, pose.z + (dz / d) * step);
         moved += mv;
@@ -230,6 +237,8 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
       pose.pitch = look.p0 + (look.p1 - look.p0) * k;
       if (look.t >= look.dur) { const r = look.resolve; look = null; r(true); }
     }
+    // a door leaf may have swung onto where you stand: step out of it
+    if (collider && !walk && collider.blocked(pose.x, pose.z, RADIUS)) { const p = collider.unstick(pose.x, pose.z, RADIUS); pose.x = p.x; pose.z = p.z; }
     // head bob: 1 cm, only while actually moving
     const speed = moved / Math.max(dt, 1e-4);
     bobAmt += ((api.headBob && !reduced && speed > 0.05 ? 1 : 0) - bobAmt) * Math.min(1, dt * 8);
@@ -238,7 +247,7 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     camera.rotation.set(pose.pitch, pose.yaw + Math.PI, 0);
     // destination ring: pinned to the floor point, so it slides across the screen as you turn or walk
     if (walk && walk.ring && destRing) {
-      camera.updateMatrixWorld(); rv.set(walk.tx, 0.02, walk.tz).project(camera);
+      camera.updateMatrixWorld(); rv.set(walk.gx, 0.02, walk.gz).project(camera);
       const r = rectOf();
       if (rv.z < 1) { showRing(destRing, r.left + (rv.x + 1) / 2 * r.width, r.top + (1 - rv.y) / 2 * r.height); destOn = true; }
       else if (destOn) { hideRing(destRing); destOn = false; }
@@ -253,19 +262,31 @@ export function createControls({ camera, dom, collider, eye = 1.65, interactor =
     cancelAnims();
     if (p.x !== undefined) pose.x = p.x;
     if (p.z !== undefined) pose.z = p.z;
+    if (collider && collider.blocked(pose.x, pose.z, RADIUS)) {   // a pose against or in a wall: the nearest spot clear of it
+      const f = collider.unstick(pose.x, pose.z, RADIUS); pose.x = f.x; pose.z = f.z;
+    }
     if (p.yaw !== undefined) pose.yaw = wrap(p.yaw);
     if (p.pitch !== undefined) pose.pitch = THREE.MathUtils.clamp(p.pitch, -PITCH_MAX, PITCH_MAX);
     camera.position.set(pose.x, eye, pose.z);
     camera.rotation.set(pose.pitch, pose.yaw + Math.PI, 0);
   };
 
-  /** Straight-line walk with collision. Resolves true on arrival, false if cancelled or stuck.
+  /** Walk with collision. A goal against a wall or furniture moves to the nearest clear spot; when the straight line
+   *  is blocked (a door, the corridor corner) it follows a planned path around, so it never grinds along a wall.
+   *  Resolves true on arrival, false if cancelled or stuck.
    *  opts: {speed=1.1, turn=0 (rad/s to face walking direction; 0 = keep looking where you look), snap} */
   api.walkTo = function (x, z, opts = {}) {
     cancelAnims();
-    if (reduced || opts.snap) { tryMove(x, z); return Promise.resolve(true); }
+    let pts = [{ x, z }];
+    if (collider) {
+      const g = collider.nearestFree(x, z, RADIUS, 0.8) || { x, z };   // a tap right at a wall: stop 28 cm short of it
+      x = g.x; z = g.z;
+      pts = collider.path(pose.x, pose.z, x, z, RADIUS) || [{ x, z }];
+      const e = pts[pts.length - 1]; x = e.x; z = e.z;   // unreachable (on the bed): the closest spot you can stand
+    }
+    if (reduced || opts.snap) { for (const p of pts) tryMove(p.x, p.z); return Promise.resolve(true); }
     return new Promise((resolve) => {
-      walk = { ring: userWalk, tx: x, tz: z, speed: opts.speed || WALK, t: 0, stall: 0, face: opts.turn || 0, resolve };
+      walk = { ring: userWalk, pts, tx: pts[0].x, tz: pts[0].z, gx: x, gz: z, speed: opts.speed || WALK, t: 0, stall: 0, face: opts.turn || 0, resolve };
     });
   };
   /** Ease camera to yaw/pitch (radians) over dur seconds, shortest arc. */

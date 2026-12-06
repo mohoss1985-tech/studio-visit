@@ -16,7 +16,8 @@ export const CSS = `
 .dock{position:absolute;left:0;right:0;bottom:0;height:var(--dock-h);padding:0 calc(var(--sar) + 10px) calc(var(--sab) + 6px) calc(var(--sal) + 10px);
  background:#15120F;border-top:1px solid rgba(246,242,234,.1);pointer-events:auto;display:flex;flex-direction:column;gap:2px}
 /* steps bar: one segment per stop. The visible bar is 5 px; each segment's tap target is the full 28 px row and its share of the width */
-.steps{flex:none;height:28px;display:flex;margin:0 -3px}
+.srow{flex:none;height:28px;display:flex;align-items:center;gap:6px}
+.steps{flex:1;min-width:0;height:28px;display:flex;margin:0 -3px}
 .steps button{flex:1;min-width:0;height:28px;position:relative}
 .steps i{position:absolute;left:3px;right:3px;top:11px;height:5px;border-radius:3px;overflow:hidden;background:var(--line);transition:background .25s,transform .25s}
 .steps b{position:absolute;inset:0;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
@@ -87,6 +88,20 @@ export const CSS = `
 #ui[data-top] .aim,#ui[data-top] .tip{opacity:0}
 #ui:not([data-mode=intro]) .b-start,#ui:not([data-mode=intro]) .b-free{display:none}
 #ui[data-mode=furnish] .dock{display:none}
+/* apartment: a small switch chip at the end of the steps row; on the first screen two cards to choose from */
+.sw{flex:none;height:24px;padding:0 9px 0 7px;border-radius:999px;display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--tx2);
+ background:rgba(246,242,234,.07);box-shadow:inset 0 0 0 1px rgba(246,242,234,.14);white-space:nowrap}
+.sw svg{width:14px;height:14px;flex:none}.sw:active{background:rgba(246,242,234,.18)}
+.sw::before{content:"";position:absolute;inset:-10px -4px}
+.sw{position:relative}
+.bar .b-apt{display:none}
+#ui[data-pick] .bar .b-apt{display:flex;flex:1 1 0;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:0 12px;text-align:start;line-height:1.15;
+ color:var(--tx);background:rgba(246,242,234,.07);box-shadow:inset 0 0 0 1.5px rgba(200,146,90,.55)}
+#ui[data-pick] .bar .b-apt b{font-size:15px;font-weight:600;color:var(--gold)}
+#ui[data-pick] .bar .b-apt small{font-size:12px;font-weight:500;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#ui[data-pick] .bar .b-apt:active{background:rgba(200,146,90,.22)}
+#ui[data-pick] .bar button:not(.b-apt){display:none}
+#ui[data-pick] .steps,#ui[data-pick] .sw{visibility:hidden}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
 `;
 
@@ -103,6 +118,7 @@ const I = {
   prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
   top: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 7.5V5.8M12 18.2v-1.7M7.5 12H5.8M18.2 12h-1.7" stroke-linecap="round"/></svg>',
+  swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
 };
 export const ICONS = I;
@@ -110,19 +126,23 @@ export const ICONS = I;
 const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 
 /**
- * handlers: {onStart(i), onExplore, onPlay, onPrev, onNext, onStep(i), onStyled(bool), onFurnish, onTop}
+ * handlers: {onStart(i), onExplore, onPlay, onPrev, onNext, onStep(i), onStyled(bool), onFurnish, onTop, onPickApt(id, reload), onSwitchApt}
+ *   options: apartments [{id,name,detail}], apt (shown one), pick (show the apartment cards first), map {w,d}
  *   onStart(i): the intro's start button (i = 0) or a step tapped in the intro (i = that stop).
  * Returns {setGuide, setMode, toast, setStyled, setPlan, setPose, setTip, showFallback, mode, root}
  */
 export function createOverlay(h = {}) {
   ensureStyles();
+  // apartments: [{id, name, detail}], h.apt = the one shown, h.pick = show the two cards first (no ?apt= in the link)
+  const apts = h.apartments || [], cur = apts.find(a => a.id === h.apt) || { name: '' };
+  let pick = !!h.pick && apts.length > 1;
   let root = document.getElementById('ui');
   if (!root) { root = document.createElement('div'); root.id = 'ui'; document.body.appendChild(root); }
   root.innerHTML = `
   <div class="aim" aria-hidden="true"></div>
   <div class="tip" aria-live="polite"><b></b><span></span></div>
   <div class="dock" data-tour-ui>
-    <div class="steps" role="group"></div>
+    <div class="srow"><div class="steps" role="group"></div>${apts.length > 1 ? `<button class="sw" data-act="switch" aria-label="Switch apartment (now: ${cur.name})">${I.swap}<span>${cur.name}</span></button>` : ''}</div>
     <div class="info">
       <div class="map" aria-label="Plan"><canvas></canvas></div>
       <button class="nb" data-act="prev">${I.prev}</button>
@@ -130,6 +150,7 @@ export function createOverlay(h = {}) {
       <button class="nb" data-act="next">${I.next}</button>
     </div>
     <nav class="bar">
+      ${apts.map(a => `<button data-act="apt" data-id="${a.id}" class="b-apt"><b>${a.name}</b><small>${a.detail || ''}</small></button>`).join('')}
       <button data-act="start" class="b-start"><i>${I.play}</i><span data-k="intro.play"></span></button>
       <button data-act="explore" class="b-free"><span data-k="intro.free"></span></button>
       <button data-act="rearrange" class="b-rearr"><i>${I.furnish}</i><span data-k="intro.rearrange"></span></button>
@@ -158,6 +179,7 @@ export function createOverlay(h = {}) {
   /** [eyebrow, caption, soft] for the info line: toast > done > exploring > stop caption > explore hint */
   function infoParts() {
     const i = gs.index, title = gs.titles[i] || '';
+    if (mode === 'intro' && pick) return [t('pick.eyebrow'), toastRaw || t('pick.lead'), false];
     if (mode === 'intro') return [t('intro.eyebrow'), toastRaw || t('intro.lead', { n: gs.n }), false];
     const top = i < 0 ? t('guide.explore') : gs.done ? t('guide.doneTop') : t('guide.stop', { i: i + 1, n: gs.n, title });
     if (toastRaw) return [top, toastRaw, false];
@@ -235,6 +257,12 @@ export function createOverlay(h = {}) {
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const a = b.dataset.act;
+    if (a === 'apt') {   // first screen: the shown apartment just goes on; the other one reloads with ?apt=
+      if (b.dataset.id === h.apt) { pick = false; delete root.dataset.pick; infoKey = null; renderInfo(); h.onPickApt && h.onPickApt(b.dataset.id, false); }
+      else h.onPickApt && h.onPickApt(b.dataset.id, true);
+      return;
+    }
+    if (a === 'switch') { h.onSwitchApt && h.onSwitchApt(); return; }
     if (a === 'rearrange') { markSeen(); api.setMode('visit'); h.onFurnish && h.onFurnish(); }
     else if (a === 'start') { api.setMode('visit'); h.onStart && h.onStart(0); }
     else if (a === 'explore') { api.setMode('visit'); (h.onExplore || h.onFree || (() => {}))(); }
@@ -252,7 +280,8 @@ export function createOverlay(h = {}) {
   });
 
   // ---- minimap
-  let plan = { w: 2.5, d: 4.2, rects: [], doors: [] }, pose = { x: 1.25, z: 3.9, yaw: 0 };
+  const m0 = h.map || { w: 2.5, d: 4.2 };   // plan size from the apartment data (room.json meta.map)
+  let plan = { w: m0.w, d: m0.d, rects: [], doors: [] }, pose = { x: m0.w / 2, z: m0.d * 0.9, yaw: 0 };
   function drawMap() {
     const c = q.canvas, r = c.getBoundingClientRect(); if (!r.width) return;
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -303,7 +332,7 @@ export function createOverlay(h = {}) {
     setTop(on) { $('.b-top').classList.toggle('on', !!on); $('.b-top').setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) root.dataset.top = ''; else delete root.dataset.top; },
     setStyled(on) { styled = !!on; refresh(); },
     /** plan: {w, d, rects:[{x1,z1,x2,z2}], doors:[{x1,z1,x2,z2}]} in metres. */
-    setPlan(p) { plan = { w: p.w ?? 2.5, d: p.d ?? 4.2, rects: p.rects || [], doors: p.doors || [] }; drawMap(); },
+    setPlan(p) { plan = { w: p.w ?? m0.w, d: p.d ?? m0.d, rects: p.rects || [], doors: p.doors || [] }; drawMap(); },
     /** pose: {x, z, yaw}; cheap, call every frame (redraws at most ~15 Hz). */
     setPose(p) {
       pose = p; const n = performance.now();
@@ -322,6 +351,7 @@ export function createOverlay(h = {}) {
     showFallback(on = true) { const f = document.getElementById('nogl'); if (f) f.hidden = !on; root.style.display = on ? 'none' : ''; }
   };
   root.dataset.mode = 'intro'; document.documentElement.dataset.mode = 'intro';
+  if (pick) root.dataset.pick = '';
   refresh();
   requestAnimationFrame(drawMap);
   return api;
