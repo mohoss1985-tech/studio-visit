@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { createRenderer } from './engine/renderer.js';
 import { loadMaterials } from './engine/materials.js';
-import { addLighting } from './engine/lighting.js';
+import { addLighting, addGlbLighting } from './engine/lighting.js';
 import { createCollider } from './engine/collide.js';
 import { createControls } from './engine/controls.js';
 import { createInteractor } from './engine/interact.js';
@@ -11,6 +11,7 @@ import { contactShadow } from './engine/fx.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { FACT, LABELS, TIPS, NO_COLLIDE } from './assets/catalog.js';
 import { buildRoom, worldFootprint } from './room/buildRoom.js';
+import { buildGlbRoom, loadGlb } from './room/buildGlbRoom.js';
 import { createOverlay } from './ui/overlay.js';
 import { createTour, loadStops } from './ui/tour.js';
 import { createFurnish, restoreLayout } from './ui/furnish.js';
@@ -19,7 +20,7 @@ import { setStrings, t } from './ui/i18n.js';
 import { createTopView } from './ui/topview.js';
 
 const getJSON = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
-// which apartment: ?apt=studio|onebed, else the one a shared #l= link was made for, else the first one with the choice cards shown
+// which apartment: ?apt=studio|onebed|top1, else the one a shared #l= link was made for, else the first one with the choice cards shown
 function whichApartment(list) {
   const ids = list.map(a => a.id), q = new URLSearchParams(location.search).get('apt');
   if (ids.includes(q)) return { apt: q, pick: false };
@@ -45,10 +46,23 @@ async function boot() {
   if (meta.title) document.title = meta.title;
   if (meta.done) setStrings({ 'guide.done': meta.done });
 
-  // room shell, light
-  const room = buildRoom(plan, M);
+  // room shell, light. A Blender-modelled apartment (meta.glb, Top 1) brings its own look; the others are built from data
+  let room, light;
+  if (meta.glb) {
+    const baked = !!meta.glbBaked;
+    room = buildGlbRoom(plan, await loadGlb(meta.glb), { baked, maxAniso: renderer.capabilities.getMaxAnisotropy() });
+    // baked: AgX and exposure are already in the JPEG atlases, so no tone mapping (sRGB out, unlit surfaces shown as baked).
+    // Unbaked fallback: AgX like Blender
+    renderer.toneMapping = baked ? THREE.NoToneMapping : THREE.AgXToneMapping; renderer.toneMappingExposure = meta.exposure ?? (baked ? 1.0 : 1.05);
+    scene.background = new THREE.Color(meta.sky || 0xdfe7ee);
+    scene.environmentIntensity = baked ? 0.45 : 0.5;
+    light = addGlbLighting(scene, { baked, windowDir: plan.windowDir || { x: 0, z: -1 }, center: meta.lightCenter || { x: 2.4, z: 1.7 }, rooms: meta.glows || [], shadowHalf: meta.shadowHalf || 4.4 });
+    if (baked) { renderer.shadowMap.enabled = false; }
+  } else {
+    room = buildRoom(plan, M);
+    light = addLighting(scene, { downlights: room.downlights, windowDir: plan.windowDir, ceilingY: room.ceiling, center: meta.lightCenter || { x: 1.8, z: 2.4 }, shadowHalf: meta.shadowHalf });
+  }
   scene.add(room.group);
-  const light = addLighting(scene, { downlights: room.downlights, windowDir: plan.windowDir, ceilingY: room.ceiling, center: meta.lightCenter || { x: 1.8, z: 2.4 }, shadowHalf: meta.shadowHalf });
   // soft daylight from each window: an area light the size of the glass on the wall's room face, shining along the window's rot
   // (rot 0 shines to +z; `face` = window centre to the room face of its wall, 0.105 for the 20 cm wall)
   if (room.windows.length) RectAreaLightUniformsLib.init();
@@ -163,8 +177,8 @@ async function boot() {
     floors: plan.floors.map(f => ({ x1: f.r[0], z1: f.r[1], x2: f.r[2], z2: f.r[3] })),   // the real L-shaped floor: hard placement rules read it
     getObject: id => objs[id] && objs[id].group, ceilingHeight: room.ceiling,
     onCamera: c => R.setCamera(c), toast: s => overlay.toast(s),
-    onEnter: () => { controls.enabled = false; overlay.setMode('furnish'); syncInset(); },
-    onExit: () => { controls.enabled = true; overlay.setMode('visit'); syncInset(); },
+    onEnter: () => { controls.enabled = false; room.setTopHidden && room.setTopHidden(true); overlay.setMode('furnish'); syncInset(); },
+    onExit: () => { controls.enabled = true; room.setTopHidden && room.setTopHidden(false); overlay.setMode('visit'); syncInset(); },
     // "Walk this layout": first person at the entrance, looking into the room, with the new furniture already in the collider
     onWalk: () => { topv.off(true); tour.pause(true); controls.setPose(room.anchors.entrance); overlay.toast('Walking your layout. Open Furnish to change it.', 3600); },
     onChange: lay => { lay.forEach(apply); Object.values(objs).forEach(a => boxes.delete(a.group)); collider.set(walkRects()); refreshDoors(); overlay.setPlan(planInfo()); R.renderer.shadowMap.needsUpdate = true; },
@@ -179,7 +193,7 @@ async function boot() {
     o.castShadow = !m.transparent && !o.userData.floor;   // walls cast too: no light leaks from the bathroom
   });
   shadowFlags(scene);
-  let frameN = 0, shadowsOn = true, slowSecs = 0, lastFpsCheck = 0;
+  let frameN = 0, shadowsOn = R.renderer.shadowMap.enabled, slowSecs = 0, lastFpsCheck = 0;
   const gl = R.renderer;
 
   // ---- name tags: what sits at the centre of the view gets a small tag above it

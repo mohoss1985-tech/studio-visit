@@ -79,6 +79,9 @@ export const CSS = `
 #ui[data-pick] .bar .b-apt b{font-size:17px;font-weight:600;color:var(--goldhi)}
 #ui[data-pick] .bar .b-apt small{font-size:14px;font-weight:500;color:var(--tx2)}
 #ui[data-pick] .bar .b-apt:active{background:rgba(60,44,30,.9)}
+/* three apartments on a 390 px phone: 117 px cards. 12 px sides and a 16 px name keep "1-Bedroom" on one line; the detail wraps to 2 lines */
+#ui[data-pick][data-apts="3"] .bar .b-apt{padding:0 12px}
+#ui[data-pick][data-apts="3"] .bar .b-apt b{font-size:16px}
 /* ---- capsule: while you walk or look, only play + the stop line stay */
 #ui[data-slim] .dock{width:164px}
 #ui[data-slim] .b-top,#ui[data-slim] .b-furnish{display:none}
@@ -469,6 +472,7 @@ export function createOverlay(h = {}) {
     showFallback(on = true) { const f = document.getElementById('nogl'); if (f) f.hidden = !on; root.style.display = on ? 'none' : ''; }
   };
   root.dataset.mode = 'intro'; document.documentElement.dataset.mode = 'intro';
+  root.dataset.apts = String(apts.length);
   if (pick) root.dataset.pick = '';
   syncInset(); refresh();
   requestAnimationFrame(drawMap);

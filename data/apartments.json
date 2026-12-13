@@ -1,4 +1,5 @@
 [
  { "id": "studio", "name": "Studio", "detail": "One room, kitchen, shower" },
- { "id": "onebed", "name": "1-Bedroom", "detail": "Living room, bedroom, bath" }
+ { "id": "onebed", "name": "1-Bedroom", "detail": "Living room, bedroom, bath" },
+ { "id": "top1", "name": "Top 1", "detail": "Studio, kitchenette, bath" }
 ]

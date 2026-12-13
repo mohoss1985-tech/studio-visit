@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.9.0 - 2026-12-13
+- New apartment: **Top 1**, modelled in Blender and light-baked (`models/top1_baked.glb`, 1.4 MB, 6 JPEG atlases; path set once at the top of dev/make-top1.mjs, written to data/top1/room.json `meta.glb`). Entry, hall with the kitchenette and bathroom on the left and fridge + washer on the right, and the 4.8 x 3.4 m studio, empty and ready to furnish. Guided tour in 4 stops: Entry, Hall & kitchen, Bathroom, Studio. `?apt=top1` opens it; the start screen now shows 3 cards, and the switch chip has 3 segments.
+- Walking, plan, top view and Furnish come from Mo's spec (dev/make-top1.mjs turns top1-plan_v2.json into data/top1/room.json). The door leaves are read from the GLB and are solid. The bathroom door is modelled fully open against the wall, so you can walk into the bathroom (61 cm clear) and the Bathroom stop stands inside. The app checks this from the model on its own.
+- Name tags on the fixtures with W x H x D: kitchenette, fridge, washer, WC, basin, water heater, shower, AC, windows, doors.
+- Top view and Furnish hide the model's ceilings, roof slab, cove LEDs and downlights.
+- Light: the baked model is drawn unlit with no tone mapping (AgX and exposure are already in its JPEGs); library furniture gets a soft fill only. An unbaked export still gets a daylight rig with AgX.
+- Fix (all apartments): the tap-me dots of furniture switched off in Furnish no longer show through walls.
+
 ## v1.8.1 - 2026-12-06
 - Apartment switch always visible: a small "Studio | 1-Bedroom" chip at the top left, one tap from any mode.
 - Free navigation: a "Tour | Explore" switch in the pill. Explore walks freely with no autoplay or captions; Tour resumes from your stop. The lit half always shows the mode, and walking switches to Explore on its own.

@@ -47,6 +47,20 @@ Walk into the studio before moving in. You see it at eye height, at its real siz
 - **It starts empty:** you add pieces from the same 16-piece furniture library, then take the tour.
 - **Direct links:** `?apt=studio` or `?apt=onebed` opens one apartment directly. Each apartment keeps its own saved layout.
 
+### Why Top 1, and why Blender (v1.9.0)
+
+**We keep visiting apartments, and the method gets better with each one.** Every flat we look at gets its own visit, and each time the way we build it improves. For Top 1 we modelled the apartment in **Blender** and baked its light into the model, so it looks much more real than the earlier two.
+
+- **Top 1:**
+  - A 4.8 × 3.4 m studio. You walk in through a short entry; on the left are a kitchenette and a 1.8 × 1.55 m bathroom, and the fridge and washer stand on the right.
+  - It starts empty, so you can furnish it from the same library.
+- **How it was built:**
+  1. AI agents read a 32-second video frame by frame, using the 60 × 60 cm floor tiles as a ruler.
+  2. The author answered a few questions and approved the floor plan.
+  3. Claude built the model live in Blender, through Blender's MCP link.
+  4. Blender baked the light, wood and marble into a 1.4 MB file that loads fast on a phone.
+- **Direct link:** `?apt=top1`.
+
 ## How to use it
 
 | What you want | On a phone | On a laptop |

@@ -122,7 +122,7 @@ export function createTopView(o) {
   function hideCeilings(on) {
     if (on) {
       if (hidden.length) return;   // already hidden (a rise started during a drop)
-      for (const c of room.group.children) { box.setFromObject(c); if (box.min.y > room.ceiling - 0.3 && c.visible) { c.visible = false; hidden.push(c); } }
+      for (const c of room.group.children) { box.setFromObject(c); if ((c.userData.top || box.min.y > room.ceiling - 0.3) && c.visible) { c.visible = false; hidden.push(c); } }
     } else { hidden.forEach(c => { c.visible = true; }); hidden = []; }
     R.renderer.shadowMap.needsUpdate = true;
   }

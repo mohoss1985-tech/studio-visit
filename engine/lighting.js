@@ -171,3 +171,45 @@ function stripTex() {
   g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
   return (_stripTex = new THREE.CanvasTexture(c));
 }
+
+/**
+ * Light for a room that comes from a Blender model (Top 1).
+ * baked: the room's surfaces are unlit and carry their own light, so this only lights what the app adds (library
+ *   furniture): soft sky fill plus a weak key from the windows, no shadow maps (contact shadows sit under each piece).
+ * not baked (flat export colours): a soft daylight rig instead, sun through the north windows with shadows, a warm
+ *   ceiling glow per room, so the model still reads as a lit space.
+ * Same API as addLighting() for main.js. Styled warms the light a little, like the other apartments.
+ */
+export function addGlbLighting(scene, { baked = false, windowDir = { x: 0, z: -1 }, center = { x: 2.4, z: 1.7 }, rooms = [], shadowHalf = 4.4 } = {}) {
+  const group = new THREE.Group(); group.name = 'lighting-glb'; scene.add(group);
+  const SKY = new THREE.Color(0xf4f6f8), SKY_W = new THREE.Color(0xffe7cc), GROUND = new THREE.Color(0xb7b0a4);
+  const hemi = new THREE.HemisphereLight(SKY.getHex(), GROUND.getHex(), baked ? 1.15 : 0.75);
+  group.add(hemi);
+  const wl = Math.hypot(windowDir.x, windowDir.z) || 1;
+  const sun = new THREE.DirectionalLight(0xfff3e4, baked ? 0.55 : 2.4);
+  sun.position.set(center.x + (windowDir.x / wl) * 4 - 1.5, 4.2, center.z + (windowDir.z / wl) * 4);
+  sun.target.position.set(center.x, 0, center.z + 0.8);
+  group.add(sun, sun.target);
+  if (!baked) {
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -shadowHalf, right: shadowHalf, top: shadowHalf, bottom: -shadowHalf, near: 0.5, far: 16 });
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
+  }
+  // warm ceiling glow per room (unbaked only): shadowless point lights just under the ceiling
+  const glows = baked ? [] : rooms.map(r => { const p = new THREE.PointLight(0xffe9d2, r.i ?? 1.6, r.reach ?? 5, 1.6); p.position.set(r.x, (r.y ?? 2.6), r.z); group.add(p); return { p, i: p.intensity }; });
+  let mix = 0, target = 0, dirty = true;
+  const apply = () => {
+    hemi.color.copy(SKY).lerp(SKY_W, mix * 0.6);
+    hemi.intensity = (baked ? 1.15 : 0.75) * (1 - 0.1 * mix);
+    glows.forEach(g => { g.p.intensity = g.i * (1 + 0.35 * mix); g.p.color.set(0xffe9d2).lerp(SKY_W, mix); });
+  };
+  apply();
+  return {
+    group, hemi, sun, spots: [], downlights: [],
+    get mode() { return target ? 'styled' : 'real'; },
+    setMode(m) { target = m === 'styled' ? 1 : 0; },
+    update(cam, dt = 0.016) { if (Math.abs(mix - target) > 1e-3) { mix += Math.sign(target - mix) * Math.min(Math.abs(target - mix), dt / 0.9); apply(); } },
+    takeShadowDirty() { const d = dirty; dirty = false; return d; },
+    addStrip() {}, addLampPool() {},
+  };
+}

@@ -37,7 +37,7 @@ export function createInteractor({ camera, dom, scene, hintRange = 2.5 }) {
     for (const [o, it] of items) {
       if (recompute) recenter(o, it);
       let on = false;
-      if (it.valid && o.visible && !it.hideHint) {
+      if (it.valid && isVisible(o) && !it.hideHint) {   // a piece switched off in Furnish hides its parent group, not its doors
         const d = camera.position.distanceTo(it.center);
         proj.copy(it.center).project(camera);
         on = d < hintRange && proj.z < 1 && Math.abs(proj.x) < 1.05 && Math.abs(proj.y) < 1.05;
