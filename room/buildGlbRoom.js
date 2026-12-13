@@ -137,7 +137,8 @@ export function buildGlbRoom(plan, gltf, { baked = false, maxAniso = 4 } = {}) {
     if (!mats.has(m)) mats.set(m, baked ? toBasic(m) : tune(m));
     m = mats.get(m);
     const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
-    for (const k of Object.keys(geo.attributes)) if (!/^(position|normal|uv|uv1)$/.test(k)) geo.deleteAttribute(k);
+    for (const k of Object.keys(geo.attributes)) if (!/^(position|normal|uv|uv1|color)$/.test(k)) geo.deleteAttribute(k);
+    if (geo.attributes.color) m.vertexColors = true;   // COLOR_0 (the Top 1 WC: flat white + vertex-colour AO, no lightmap)
     if (!geo.index) geo.setIndex([...Array(geo.attributes.position.count).keys()]);
     const sig = key0 + '|' + m.uuid + '|' + Object.keys(geo.attributes).sort().join(',');
     if (!buckets.has(sig)) buckets.set(sig, { key: key0, tag: g[2], mat: m, geos: [] });

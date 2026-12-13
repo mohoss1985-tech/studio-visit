@@ -6,7 +6,7 @@ import * as F from './furniture.js';
 export const FACT = {
   pax: M => F.makeWardrobePAX(M), platsa: M => F.makeWardrobePLATSA(M), bed: M => F.makeBedMALM(M, { w: 1.85, mattress: [1.8, 2.0] }),
   sofa: M => F.makeSofaFRIHETEN(M, { chaise: 'right' }), chest: M => F.makeChestMALM2(M), table: M => F.makeTableBURVIK(M),
-  rug: M => F.makeRug(M, { kind: 'fur', w: 1.0, l: 1.5 }), tv: M => F.makeTV55(M, { wall: true, y: 1.2, w: 0.96, h: 0.56 }),
+  rug: M => F.makeRug(M, { kind: 'fur', w: 1.0, l: 1.5 }), tv: M => F.makeTV55(M, { wall: true, y: 1.25, w: 0.96, h: 0.56 })   /* screen centre 125 cm (Mo, v1.9.2; was 120): bottom 97, top 153 */,
   plant: M => F.makePlant(M, { h: 0.9 }), lamp: M => F.makeFloorLamp(M),
   // pieces to try (off by default): PAX + BERGSBO sliding doors in two IKEA sizes (one builder), SANDSBERG table and 2 chairs
   bergsbo200: M => F.makeWardrobeBERGSBO(M, { w: 2.0, h: 2.36, label: 'Sliding wardrobe 200' }),

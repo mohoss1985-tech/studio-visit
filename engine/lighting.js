@@ -198,7 +198,7 @@ export function addGlbLighting(scene, { baked = false, windowDir = { x: 0, z: -1
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = baked ? 6 : 4;
   if (baked) {
     // the baked floor is unlit and cannot take a shadow: a transparent catcher just above it shows the furniture's
-    const catcher = new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false });
+    const catcher = new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });   // 3 mm up + offset: never fights the floor
     for (const [x1, z1, x2, z2] of floors) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), catcher);
       m.rotation.x = -Math.PI / 2; m.position.set((x1 + x2) / 2, 0.003, (z1 + z2) / 2);

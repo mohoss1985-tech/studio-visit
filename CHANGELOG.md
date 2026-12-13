@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.2 - 2026-12-13
+- Top 1: no more saw-tooth flicker on the window sills (new export without coplanar faces). Walking camera far plane 40 m -> 30 m and a polygon offset on the floor shadow catcher, for depth precision on phones.
+- Top 1: remodelled WC from the new export (clean shape, flat white with baked vertex-colour shading, no lightmap). The loader now keeps glTF vertex colours (COLOR_0).
+- TV (43 inch, 96 x 56 cm) hangs higher in every apartment: screen centre 125 cm from the floor (bottom 97, top 153 cm), was 120 cm (bottom 92). No clash with windows or ACs in any layout.
+
 ## v1.9.1 - 2026-12-13
 - Top 1, final sharp export: crisp tiling textures (floor tile, wood, marble, paint) plus 6 baked lightmaps on uv1 (models/top1_lightmaps/), applied as in Top 1/blender/bake/WEB_NOTES.md (room/buildGlbRoom.js webLightmaps). The room is not tone-mapped; every map is at maximum anisotropy.
 

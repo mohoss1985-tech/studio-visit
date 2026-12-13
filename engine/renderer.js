@@ -29,7 +29,7 @@ export function createRenderer(canvas) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xededea);
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 40);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 30);   // near 5 cm, far 30 m: depth precision for mobile GPUs (no z-fighting on sills)
   camera.rotation.order = 'YXZ';
   scene.add(camera);
 
