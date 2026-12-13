@@ -11,9 +11,10 @@ import { contactShadow } from './engine/fx.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { FACT, LABELS, TIPS, NO_COLLIDE } from './assets/catalog.js';
 import { buildRoom, worldFootprint } from './room/buildRoom.js';
-import { buildGlbRoom, loadGlb } from './room/buildGlbRoom.js';
+import { buildGlbRoom, loadGlb, applyLightmaps } from './room/buildGlbRoom.js';
 import { createOverlay } from './ui/overlay.js';
 import { createTour, loadStops } from './ui/tour.js';
+import { expandSteps } from './ui/steps.js';
 import { createFurnish, restoreLayout } from './ui/furnish.js';
 import { layoutApartment } from './ui/place.js';
 import { setStrings, t } from './ui/i18n.js';
@@ -50,14 +51,16 @@ async function boot() {
   let room, light;
   if (meta.glb) {
     const baked = !!meta.glbBaked;
-    room = buildGlbRoom(plan, await loadGlb(meta.glb), { baked, maxAniso: renderer.capabilities.getMaxAnisotropy() });
-    // baked: AgX and exposure are already in the JPEG atlases, so no tone mapping (sRGB out, unlit surfaces shown as baked).
-    // Unbaked fallback: AgX like Blender
-    renderer.toneMapping = baked ? THREE.NoToneMapping : THREE.AgXToneMapping; renderer.toneMappingExposure = meta.exposure ?? (baked ? 1.0 : 1.05);
+    const gltf = await loadGlb(meta.glb);
+    await applyLightmaps(gltf, meta.lightmap, renderer.capabilities.getMaxAnisotropy());   // sharp tiling textures on uv0 + baked light on uv1, when the export has them
+    room = buildGlbRoom(plan, gltf, { baked, maxAniso: renderer.capabilities.getMaxAnisotropy() });
+    // AgX like Blender. Baked: the room's atlases already carry AgX + exposure, so its materials opt out (toneMapped false,
+    // buildGlbRoom) and only the library furniture goes through AgX: whites keep their shading instead of clipping
+    renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = meta.exposure ?? (baked ? 0.9 : 1.05);
     scene.background = new THREE.Color(meta.sky || 0xdfe7ee);
-    scene.environmentIntensity = baked ? 0.45 : 0.5;
-    light = addGlbLighting(scene, { baked, windowDir: plan.windowDir || { x: 0, z: -1 }, center: meta.lightCenter || { x: 2.4, z: 1.7 }, rooms: meta.glows || [], shadowHalf: meta.shadowHalf || 4.4 });
-    if (baked) { renderer.shadowMap.enabled = false; }
+    scene.environmentIntensity = baked ? 0.3 : 0.5;
+    light = addGlbLighting(scene, { baked, windowDir: plan.windowDir || { x: 0, z: -1 }, center: meta.lightCenter || { x: 2.4, z: 1.7 }, rooms: meta.glows || [], shadowHalf: meta.shadowHalf || 4.4,
+      floors: plan.floors.map(f => f.r) });
   } else {
     room = buildRoom(plan, M);
     light = addLighting(scene, { downlights: room.downlights, windowDir: plan.windowDir, ceilingY: room.ceiling, center: meta.lightCenter || { x: 1.8, z: 2.4 }, shadowHalf: meta.shadowHalf });
@@ -148,7 +151,10 @@ async function boot() {
     onStyled: on => { styled = !!on; light.setMode(styled ? 'styled' : 'real'); R.renderer.shadowMap.needsUpdate = true; },
     onFurnish: () => { topv.off(true); tour.pause(true); furnish.enter(); }, onTop: () => topv.toggle(),
   });
-  const stops = rawStops.map(s => ({ ...s, yaw: s.yaw + Math.PI, then: s.then ? { ...s.then, yaw: s.then.yaw + Math.PI } : undefined }));
+  // one forward tap = one step of <= 80 cm: in-between steps along the planned path (doorways, 28 cm from walls)
+  const e0 = room.anchors.entrance, RAD = controls.radius;
+  const route = (a, b) => collider.path(a.x, a.z, b.x, b.z, RAD);
+  const stops = expandSteps(rawStops, e0 && { x: e0.x, z: e0.z }, route).map(s => ({ ...s, yaw: s.yaw + Math.PI, then: s.then ? { ...s.then, yaw: s.then.yaw + Math.PI } : undefined }));
   const openerByName = n => {
     if (room.openers[n]) return room.openers[n];
     const a = objs[n]; if (!a) return null;

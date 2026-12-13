@@ -180,27 +180,37 @@ function stripTex() {
  *   ceiling glow per room, so the model still reads as a lit space.
  * Same API as addLighting() for main.js. Styled warms the light a little, like the other apartments.
  */
-export function addGlbLighting(scene, { baked = false, windowDir = { x: 0, z: -1 }, center = { x: 2.4, z: 1.7 }, rooms = [], shadowHalf = 4.4 } = {}) {
+export function addGlbLighting(scene, { baked = false, windowDir = { x: 0, z: -1 }, center = { x: 2.4, z: 1.7 }, rooms = [], shadowHalf = 4.4, floors = [] } = {}) {
   const group = new THREE.Group(); group.name = 'lighting-glb'; scene.add(group);
-  const SKY = new THREE.Color(0xf4f6f8), SKY_W = new THREE.Color(0xffe7cc), GROUND = new THREE.Color(0xb7b0a4);
-  const hemi = new THREE.HemisphereLight(SKY.getHex(), GROUND.getHex(), baked ? 1.15 : 0.75);
+  // baked: this light reaches only the library furniture (the room is unlit). Sky from the north windows, warm bounce from
+  // the light floor, a key through the windows that casts soft shadows onto an invisible catcher on the floor.
+  const SKY = new THREE.Color(0xf4f6f8), SKY_W = new THREE.Color(0xffe7cc), GROUND = new THREE.Color(baked ? 0xd9d2c6 : 0xb7b0a4);
+  const H0 = baked ? 0.35 : 0.75;
+  const hemi = new THREE.HemisphereLight(SKY.getHex(), GROUND.getHex(), H0);
   group.add(hemi);
   const wl = Math.hypot(windowDir.x, windowDir.z) || 1;
-  const sun = new THREE.DirectionalLight(0xfff3e4, baked ? 0.55 : 2.4);
-  sun.position.set(center.x + (windowDir.x / wl) * 4 - 1.5, 4.2, center.z + (windowDir.z / wl) * 4);
+  const sun = new THREE.DirectionalLight(baked ? 0xfff6ec : 0xfff3e4, baked ? 3.0 : 2.4);
+  sun.position.set(center.x + (windowDir.x / wl) * 4 - 1.5, baked ? 2.6 : 4.2, center.z + (windowDir.z / wl) * 4);
   sun.target.position.set(center.x, 0, center.z + 0.8);
   group.add(sun, sun.target);
-  if (!baked) {
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -shadowHalf, right: shadowHalf, top: shadowHalf, bottom: -shadowHalf, near: 0.5, far: 16 });
-    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
+  sun.castShadow = true; sun.shadow.mapSize.set(baked ? 1024 : 2048, baked ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -shadowHalf, right: shadowHalf, top: shadowHalf, bottom: -shadowHalf, near: 0.5, far: 16 });
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = baked ? 6 : 4;
+  if (baked) {
+    // the baked floor is unlit and cannot take a shadow: a transparent catcher just above it shows the furniture's
+    const catcher = new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false });
+    for (const [x1, z1, x2, z2] of floors) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), catcher);
+      m.rotation.x = -Math.PI / 2; m.position.set((x1 + x2) / 2, 0.003, (z1 + z2) / 2);
+      m.receiveShadow = true; m.userData.noPick = true; m.renderOrder = 1; group.add(m);
+    }
   }
   // warm ceiling glow per room (unbaked only): shadowless point lights just under the ceiling
   const glows = baked ? [] : rooms.map(r => { const p = new THREE.PointLight(0xffe9d2, r.i ?? 1.6, r.reach ?? 5, 1.6); p.position.set(r.x, (r.y ?? 2.6), r.z); group.add(p); return { p, i: p.intensity }; });
   let mix = 0, target = 0, dirty = true;
   const apply = () => {
     hemi.color.copy(SKY).lerp(SKY_W, mix * 0.6);
-    hemi.intensity = (baked ? 1.15 : 0.75) * (1 - 0.1 * mix);
+    hemi.intensity = H0 * (1 - 0.1 * mix);
     glows.forEach(g => { g.p.intensity = g.i * (1 + 0.35 * mix); g.p.color.set(0xffe9d2).lerp(SKY_W, mix); });
   };
   apply();

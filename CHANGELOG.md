@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.9.1 - 2026-12-13
+- Top 1, final sharp export: crisp tiling textures (floor tile, wood, marble, paint) plus 6 baked lightmaps on uv1 (models/top1_lightmaps/), applied as in Top 1/blender/bake/WEB_NOTES.md (room/buildGlbRoom.js webLightmaps). The room is not tone-mapped; every map is at maximum anisotropy.
+
+- One step per tap, all 3 apartments: a forward tap now moves 60-80 cm, never more. The named stops stay as chapters (title + caption); captionless in-between steps sit about every 70 cm along the planned walk path (through doorways, 28 cm from walls) and look the way you walk (`ui/steps.js`). The progress bar shows the chapters, each filling with its own steps. A replay from the end starts again at the front door. A few chapters moved by 5-30 cm so no step is shorter than 60 cm.
+- Name tags: a long size line wraps to a second line instead of being cut off ("...185 x 100 x 20...").
+- Top 1, WC & shower: one view from the bathroom threshold with the whole water heater above the WC (no separate look-up).
+- Top 1: 12 short tour steps instead of 4 (Front door, Entry, Hall ahead, Fridge & washer, Kitchenette, Bathroom, WC & shower, Bathroom looking out, Studio door, Studio, Windows, Looking back). Each Next moves about 1-1.5 m or turns, never across a room. The bathroom steps inside exist only when the model's door lets you in (dev/make-top1.mjs decides).
+- Sharper: up to 2 device pixels per CSS pixel on every apartment (was 1.5; still drops when frames fall), every model texture at the GPU's maximum anisotropy with trilinear mipmaps.
+- Ready for the reworked Top 1 export: baked light on uv1 as a lightMap (meta.lightmap, room/buildGlbRoom.js applyLightmaps).
+- Top 1 furniture: proper shading. The room stays exactly as baked; only library pieces go through AgX, lit by a window key light, a soft sky/floor fill and the environment. Whites keep their folds, dark fabrics stay dark, and soft shadows land on the floor through an invisible shadow catcher.
+- Progress bar: with 9+ stops the segments get thinner gaps and a wider bar, so 12 stay readable.
+
 ## v1.9.0 - 2026-12-13
 - New apartment: **Top 1**, modelled in Blender and light-baked (`models/top1_baked.glb`, 1.4 MB, 6 JPEG atlases; path set once at the top of dev/make-top1.mjs, written to data/top1/room.json `meta.glb`). Entry, hall with the kitchenette and bathroom on the left and fridge + washer on the right, and the 4.8 x 3.4 m studio, empty and ready to furnish. Guided tour in 4 stops: Entry, Hall & kitchen, Bathroom, Studio. `?apt=top1` opens it; the start screen now shows 3 cards, and the switch chip has 3 segments.
 - Walking, plan, top view and Furnish come from Mo's spec (dev/make-top1.mjs turns top1-plan_v2.json into data/top1/room.json). The door leaves are read from the GLB and are solid. The bathroom door is modelled fully open against the wall, so you can walk into the bathroom (61 cm clear) and the Bathroom stop stands inside. The app checks this from the model on its own.

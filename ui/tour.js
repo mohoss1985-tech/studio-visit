@@ -32,17 +32,24 @@ export function createTour({ controls, overlay, stops, openers = {} }) {
   let lastLook = -1e9, looked = false;   // looked: the user took the view at this stop, so skip its scripted second look
 
   const getOpener = nm => (typeof openers === 'function' ? openers(nm) : openers[nm]);
-  const titles = stops.map(s => pick(s.title) || s.id);
-  const captions = stops.map(s => pick(s.caption));
+  // chapters: the named stops (title + caption); captionless in-between steps (sub) lead up to each one (ui/steps.js)
+  const chap = stops.map((s, i) => (s.sub ? -1 : i)).filter(i => i >= 0);   // step index of each chapter stop
+  const chapOf = i => stops[i].chapter ?? chap.indexOf(i);
+  const firstOf = c => (c > 0 ? chap[c - 1] + 1 : 0);                      // first step leading to chapter c
+  const titles = chap.map(i => pick(stops[i].title) || stops[i].id);
+  const captions = chap.map(i => pick(stops[i].caption));
   const clamp = i => Math.max(0, Math.min(n - 1, i | 0));
   const dist = s => Math.hypot(controls.pose.x - s.x, controls.pose.z - s.z);
   const isAway = () => idx >= 0 && !playing && !gliding && !done && dist(stops[idx]) > AWAY;
 
   function sync() {
     if (!overlay.setGuide) return;
+    const c = idx < 0 ? -1 : chapOf(idx), f = c < 0 ? 0 : firstOf(c), cnt = c < 0 ? 1 : chap[c] - f + 1;
+    const own = dw ? Math.min(1, dw.t / dw.total) : 0;
     overlay.setGuide({
-      index: idx, n, playing, gliding, done, titles, captions,
-      progress: dw ? Math.min(1, dw.t / dw.total) : 0, away: isAway()
+      index: c, n: chap.length, playing, gliding, done, titles, captions,
+      progress: c < 0 ? 0 : Math.min(1, (idx - f + own) / cnt),   // sub-progress inside the chapter: its steps, then the dwell
+      sub: idx >= 0 && !!stops[idx].sub, atEnd: idx >= n - 1, away: isAway()
     });
   }
 
@@ -95,7 +102,13 @@ export function createTour({ controls, overlay, stops, openers = {} }) {
     sync();
   }
 
-  function start(i = 0) { playing = true; lastLook = -1e9; glideTo(clamp(i)); }
+  function start(i = 0) {
+    playing = true; lastLook = -1e9;
+    const s = stops[clamp(i)];
+    // a replay from the far end starts again at the first stop instead of one long walk back
+    if (done && i === 0 && dist(s) > 0.8) controls.setPose({ x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch || 0 });
+    glideTo(clamp(i));
+  }
 
   function play() {
     if (idx < 0 || done) return start(0);
@@ -114,13 +127,14 @@ export function createTour({ controls, overlay, stops, openers = {} }) {
   }
 
   function toggle() { playing ? pause() : play(); }
-  function goTo(i) { lastLook = -1e9; glideTo(clamp(i)); }   // keeps the playing state
+  function goStep(i) { lastLook = -1e9; glideTo(clamp(i)); }   // keeps the playing state
+  function goTo(c) { goStep(chap[Math.max(0, Math.min(chap.length - 1, c | 0))]); }   // a chapter (stops sheet): straight to its named stop
   function next() {
     if (isAway()) return play();                          // exploring: › brings you back to the current stop
     if (done) return;
-    if (idx + 1 < n) goTo(idx + 1); else finish();
+    if (idx + 1 < n) goStep(idx + 1); else finish();   // one forward tap = one step (<= 80 cm)
   }
-  function prev() { goTo(idx <= 0 ? 0 : idx - 1); }
+  function prev() { goStep(idx <= 0 ? 0 : idx - 1); }
 
   function onUserInput(kind) {
     if (kind === 'look') { lastLook = now(); looked = true; return; }
@@ -130,7 +144,7 @@ export function createTour({ controls, overlay, stops, openers = {} }) {
   sync();
   return {
     start, play, pause, toggle, goTo, next, prev, update, onUserInput, stops,
-    get index() { return idx; }, get playing() { return playing; }, get gliding() { return gliding; },
+    get index() { return idx; }, get chapter() { return idx < 0 ? -1 : chapOf(idx); }, get playing() { return playing; }, get gliding() { return gliding; },
     get done() { return done; }, get away() { return isAway(); }
   };
 }

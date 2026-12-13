@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const CAPS = { low: 1.0, med: 1.25, high: 1.5 };
+// v1.9.1 sharper: up to 2 device pixels per CSS pixel (was 1.5); the adaptive loop still drops to 1.0 when fps falls
+const CAPS = { low: 1.0, med: 1.25, high: 2.0 };
 
 export function createRenderer(canvas) {
   let renderer;
@@ -42,7 +43,7 @@ export function createRenderer(canvas) {
   pmrem.dispose();
 
   // ---- quality + adaptive pixel ratio
-  const dpr = () => Math.min(window.devicePixelRatio || 1, 1.5);
+  const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
   const listeners = new Set();
   let level = 'high';
   let pr = Math.min(dpr(), CAPS.high);

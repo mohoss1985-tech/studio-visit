@@ -44,13 +44,14 @@ export function leafRects(leaves = []) {
 }
 
 function toBasic(m) {
-  if (m.isMeshBasicMaterial) return m;   // KHR_materials_unlit (the baked export): already unlit, keep its atlas as is
+  if (m.isMeshBasicMaterial) { m.toneMapped = false; return m; }   // KHR_materials_unlit (the baked export): already unlit and tone-mapped in Blender
   const b = new THREE.MeshBasicMaterial({
-    name: m.name, map: m.map || m.emissiveMap || null, color: m.map ? 0xffffff : m.color.clone(),
+    name: m.name, map: m.map || m.emissiveMap || null, lightMap: m.lightMap || null, lightMapIntensity: m.lightMapIntensity ?? 1, color: m.map ? 0xffffff : m.color.clone(),
     transparent: m.transparent, opacity: m.opacity, side: m.side, alphaTest: m.alphaTest, depthWrite: m.depthWrite,
   });
   // an emissive-only surface (cove LED, downlight discs) shows its glow colour
   if (!m.map && m.emissive && m.emissive.getHex() && m.emissiveIntensity > 0) b.color.copy(m.emissive);
+  b.toneMapped = false;
   return b;
 }
 
@@ -71,6 +72,55 @@ function tune(m) {
 
 export async function loadGlb(url) {
   return new Promise((res, rej) => new GLTFLoader().load(url, res, undefined, rej));
+}
+
+/**
+ * Lightmap on uv1 (for the reworked export: sharp tiling colour textures on uv0 + baked light on uv1).
+ * meta.lightmap = { from: 'occlusion' | 'emissive' | 'files', intensity = 1, files: { <material name or t1_atlas>: url } }
+ *   occlusion / emissive: the export carries the light in that glTF slot on TEXCOORD_1; it is moved to lightMap.
+ *   files: one image per material (or per t1_atlas), loaded here, sRGB unless meta.lightmap.linear.
+ *   web: Top 1/blender/bake/WEB_NOTES.md. { from: 'web', json: <top1_lightmaps.json url> }: lightmaps next to the json, flipY false,
+ *     sRGB, uv1, max anisotropy; only on materials with userData.t1_use_lightmap, file from userData.t1_lightmap on the mesh or a
+ *     parent; the material is cloned per (material, lightmap) so meshes that share both still merge into one draw call.
+ * MeshBasicMaterial shows map x lightMap x intensity, so the surface stays unlit and sharp.
+ */
+export async function applyLightmaps(gltf, lm = null, maxAniso = 1) {
+  if (!lm) return;
+  if (lm.from === 'web') return webLightmaps(gltf, lm, maxAniso);
+  const loader = new THREE.TextureLoader(), cache = new Map();
+  const load = url => { if (!cache.has(url)) cache.set(url, new Promise(r => loader.load(url, t => { t.flipY = false; t.channel = 1; t.colorSpace = lm.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace; r(t); }, undefined, () => r(null)))); return cache.get(url); };
+  const jobs = [];
+  gltf.scene.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (m.userData.lmDone) continue; m.userData.lmDone = true;
+      let t = null;
+      if (lm.from === 'occlusion' && m.aoMap) { t = m.aoMap; m.aoMap = null; }
+      else if (lm.from === 'emissive' && m.emissiveMap) { t = m.emissiveMap; m.emissiveMap = null; if (m.emissive) m.emissive.set(0); }
+      if (t) { t.channel = 1; m.lightMap = t; m.lightMapIntensity = lm.intensity ?? 1; m.needsUpdate = true; continue; }
+      const url = lm.from === 'files' && lm.files && (lm.files[m.name] || lm.files[o.userData.t1_atlas]);
+      if (url) jobs.push(load(url).then(tex => { if (tex) { m.lightMap = tex; m.lightMapIntensity = lm.intensity ?? 1; m.needsUpdate = true; } }));
+    }
+  });
+  await Promise.all(jobs);
+}
+
+async function webLightmaps(gltf, lm, maxAniso) {
+  let cfg;
+  try { cfg = await (await fetch(lm.json)).json(); } catch (e) { console.warn('lightmaps: no json, flat fallback', e); return; }
+  const base = lm.json.replace(/[^/]*$/, ''), loader = new THREE.TextureLoader(), tex = {};
+  await Promise.all(Object.keys(cfg.lightmaps || {}).map(f => loader.loadAsync(base + f).then(t => {
+    t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = cfg.uv_channel ?? 1; t.anisotropy = maxAniso; tex[f] = t;
+  }, e => console.warn('lightmap failed', f, e))));
+  const intensity = lm.intensity ?? cfg.lightMapIntensity ?? 1.5 * Math.PI, clones = new Map();
+  gltf.scene.traverse(o => {
+    if (!o.isMesh || Array.isArray(o.material) || !o.material.userData.t1_use_lightmap) return;
+    let n = o, f; while (n && !(f = n.userData.t1_lightmap)) n = n.parent;   // multi-material nodes: extras sit on the parent Group
+    if (!f || !tex[f]) return;
+    const k = o.material.uuid + '|' + f;
+    if (!clones.has(k)) { const m = o.material.clone(); m.lightMap = tex[f]; m.lightMapIntensity = intensity; clones.set(k, m); }
+    o.material = clones.get(k);
+  });
 }
 
 export function buildGlbRoom(plan, gltf, { baked = false, maxAniso = 4 } = {}) {
@@ -113,7 +163,12 @@ export function buildGlbRoom(plan, gltf, { baked = false, maxAniso = 4 } = {}) {
     if (b.key === 'top' || b.mat.transparent || /CoveLED|Downlight/.test(b.mat.name)) mesh.userData.noPick = true;
     part.add(mesh);
   }
-  for (const m of mats.values()) for (const s of ['map', 'emissiveMap']) if (m[s]) m[s].anisotropy = Math.max(m[s].anisotropy || 1, maxAniso);
+  // sharp textures: every map at the GPU's maximum anisotropy, trilinear mipmaps, never resized by the loader
+  const SLOTS = ['map', 'emissiveMap', 'lightMap', 'aoMap', 'alphaMap'];
+  for (const m of mats.values()) for (const s of SLOTS) {
+    const t = m[s]; if (!t) continue;
+    t.anisotropy = maxAniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  }
   src.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
 
   // ---- walking: full-height walls, fixtures and the sealed bathroom; fixed leaves come in via main.js leafRects

@@ -43,6 +43,8 @@ export const CSS = `
 .steps b{position:absolute;inset:0;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 .steps .cur{background:rgba(246,242,234,.4)}
 .steps .cur b{transition:none}
+/* 9+ stops (Top 1 has 12): a wider, finer bar so each step stays at least 5 px */
+.steps[data-many]{gap:1px;max-width:72px}
 .s-tour.on .steps i{background:rgba(27,19,11,.22)}.s-tour.on .steps b{background:#1b130b}
 /* ---- apartment: a small segmented chip, top left, in every mode except the picker cards and Furnish */
 .apt{position:absolute;top:calc(var(--sat) + 12px);left:calc(var(--sal) + 12px);height:44px;border-radius:22px;display:flex;pointer-events:auto}
@@ -113,12 +115,12 @@ export const CSS = `
 .nb[disabled]{opacity:.28;cursor:default}
 .note:not([data-nav]) .nb{display:none}
 /* ---- name tag of what you look at + a small aim dot at the centre of the visible 3D (above the controls) */
-.tip{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:7px;row-gap:1px;max-width:min(360px,92vw);padding:6px 12px;border-radius:999px;
+.tip{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:7px;row-gap:1px;max-width:min(360px,92vw);padding:6px 12px;border-radius:16px;
  background:rgba(18,16,14,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(246,242,234,.16);
  white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s ease;will-change:transform}
 .tip.show{opacity:1}
 .tip b{font-size:15px;font-weight:600;color:var(--tx)}
-.tip span{font-size:14px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis}
+.tip span{font-size:14px;line-height:1.3;color:var(--tx2);white-space:normal;text-align:center;overflow-wrap:break-word}   /* long W x H x D wraps to a 2nd line, never cut */
 .aim{position:absolute;left:50%;top:calc((100% - var(--view-inset,0px)) / 2);width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;
  background:rgba(255,255,255,.7);box-shadow:0 0 0 1.5px rgba(0,0,0,.25);pointer-events:none;transition:opacity .3s}
 #ui:not([data-mode=visit]) .aim,#ui:not([data-mode=visit]) .tip,#ui[data-top] .aim,#ui[data-top] .tip{opacity:0}
@@ -234,7 +236,7 @@ export function createOverlay(h = {}) {
     if (toastRaw) return ['', toastRaw, false, false];
     if (free || i < 0) return live && hintOn ? ['', hintText(), true, false] : null;
     if (gs.done) return live ? [t('guide.doneTop'), t('guide.done'), false, false] : null;
-    if (gs.gliding || gs.away || !live) return null;
+    if (gs.gliding || gs.away || gs.sub || !live) return null;   // in-between steps have no caption
     return [t('guide.stopShort', { title: gs.titles[i] || '', i: i + 1, n: gs.n }), gs.captions[i] || '', false, true];
   }
   // a short cross-fade whenever the text changes, so a new stop reads as a new line rather than a flicker
@@ -259,6 +261,7 @@ export function createOverlay(h = {}) {
     q.steps.textContent = ''; q.strip.textContent = '';
     segs = gs.titles.map(() => { const s = document.createElement('i'); s.appendChild(document.createElement('b')); q.steps.appendChild(s); return s; });
     fills = segs.map(s => s.firstChild);
+    if (segs.length > 8) q.steps.dataset.many = ''; else delete q.steps.dataset.many;
     chips = gs.titles.map((title, k) => {
       const b = document.createElement('button');
       b.dataset.act = 'step'; b.dataset.i = k;
@@ -284,7 +287,7 @@ export function createOverlay(h = {}) {
     const i = gs.index, title = gs.titles[i] || '';
     root.dataset.guide = i < 0 ? 'off' : 'on';
     q.prev.disabled = i <= 0;
-    q.next.disabled = gs.done || i >= gs.n - 1;
+    q.next.disabled = gs.done || (gs.atEnd ?? i >= gs.n - 1);
     if (gs.done) { root.dataset.done = ''; setSlim(false); } else delete root.dataset.done;
     paintMode();
     paintSteps(); renderInfo();
@@ -416,7 +419,7 @@ export function createOverlay(h = {}) {
       if (!seen && !tipShown && mode === 'visit' && gs.index >= 2) { tipShown = true; api.toast(t('toast.furnishTip'), 4000); }
       // the step-back gesture is invisible: say it once, on the caption card, when the first stop is reached (touch only)
       else if (!backSeen && mode === 'visit' && gs.index >= 0 && !gs.gliding && coarse()) { api.backSeen(); api.toast(t('hint.back'), 4500); }
-      const key = [gs.index, gs.n, gs.playing, gs.gliding, gs.done, gs.away].join('|');
+      const key = [gs.index, gs.n, gs.playing, gs.gliding, gs.done, gs.away, gs.sub, gs.atEnd].join('|');
       if (key !== gKey) {
         gKey = key;
         if (gs.playing && free) { free = false; hintOn = false; }   // the guide took over (a stop picked, next / back)

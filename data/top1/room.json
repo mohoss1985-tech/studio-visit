@@ -7,6 +7,10 @@
   "done": "That's Top 1. Now furnish the studio your way.",
   "glb": "models/top1_baked.glb",
   "glbBaked": true,
+  "lightmap": {
+   "from": "web",
+   "json": "models/top1_lightmaps/top1_lightmaps.json"
+  },
   "sky": "#dfe7ee",
   "glows": [
    {
